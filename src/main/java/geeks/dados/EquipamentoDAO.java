@@ -1,9 +1,10 @@
 package geeks.dados;
 
 import geeks.model.Dispositivo;
-import geeks.model.Plano;
-import geeks.model.TipoDispositivo;
+import geeks.model.PlanoClube;
+import geeks.model.TipoEquipamento;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -11,24 +12,29 @@ import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /** Tipos de equipamento, equipamentos e plano do clube. */
 public class EquipamentoDAO {
 
-    /** Carrega valor por hora e id de cada tipo para o enum usado pela interface. */
-    public void carregarTiposEPlano(Connection c) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("SELECT id_tipo, nome, valor_hora FROM tipo_equipamento");
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                TipoDispositivo.doNome(rs.getString("nome")).definirDoBanco(rs.getInt("id_tipo"), rs.getBigDecimal("valor_hora"));
-            }
-        }
+    /** Plano 'Clube Geeks' (id e mensalidade); vazio se a linha não existir no banco. */
+    public Optional<PlanoClube> planoClube(Connection c) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
                 "SELECT id_plano, valor_mensalidade FROM plano_clube WHERE nome_plano = 'Clube Geeks'");
              ResultSet rs = ps.executeQuery()) {
-            if (rs.next()) {
-                Plano.CLUBE.definirDoBanco(rs.getInt("id_plano"), rs.getBigDecimal("valor_mensalidade"));
+            return rs.next() ? Optional.of(new PlanoClube(rs.getInt(1), rs.getBigDecimal(2))) : Optional.empty();
+        }
+    }
+
+    /** Valor da hora ATUAL do tipo do equipamento (lido na hora de abrir a sessão). */
+    public BigDecimal valorHora(Connection c, int idEquipamento) throws SQLException {
+        try (PreparedStatement ps = Sql.preparar(c, "SELECT t.valor_hora FROM equipamento AS e "
+                + "INNER JOIN tipo_equipamento AS t ON t.id_tipo = e.id_tipo WHERE e.id_equipamento = ?", idEquipamento);
+             ResultSet rs = ps.executeQuery()) {
+            if (!rs.next()) {
+                throw new ErroBanco("Equipamento não encontrado.");
             }
+            return rs.getBigDecimal(1);
         }
     }
 
@@ -43,14 +49,14 @@ public class EquipamentoDAO {
     }
 
     private List<Dispositivo> dispositivos(Connection c, String filtro) throws SQLException {
-        String sql = "SELECT e.id_equipamento, e.identificador, t.nome AS tipo "
+        String sql = "SELECT e.id_equipamento, e.identificador, t.id_tipo, t.nome AS tipo, t.valor_hora "
                 + "FROM equipamento AS e INNER JOIN tipo_equipamento AS t ON t.id_tipo = e.id_tipo "
                 + filtro + "ORDER BY e.id_equipamento";
         List<Dispositivo> lista = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 lista.add(new Dispositivo(rs.getInt("id_equipamento"), rs.getString("identificador"),
-                        TipoDispositivo.doNome(rs.getString("tipo"))));
+                        TipoEquipamento.doBanco(rs.getInt("id_tipo"), rs.getString("tipo"), rs.getBigDecimal("valor_hora"))));
             }
         }
         return lista;

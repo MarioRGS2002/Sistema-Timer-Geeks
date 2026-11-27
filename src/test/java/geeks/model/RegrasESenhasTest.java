@@ -42,6 +42,26 @@ class RegrasESenhasTest {
     }
 
     @Test
+    void categoriaPeloNomeDoTipo() {
+        assertEquals(TipoDispositivo.PC, TipoDispositivo.doNome("Laptops"), "'ps' dentro de outra palavra não é PlayStation");
+        assertEquals(TipoDispositivo.PLAYSTATION, TipoDispositivo.doNome("PS5"));
+        assertEquals(TipoDispositivo.PLAYSTATION, TipoDispositivo.doNome("PS 4"));
+        assertEquals(TipoDispositivo.PLAYSTATION, TipoDispositivo.doNome("Playstation 5"));
+        assertEquals(TipoDispositivo.SWITCH, TipoDispositivo.doNome("Nintendo Switch"));
+        assertEquals(TipoDispositivo.XADREZ, TipoDispositivo.doNome("Xadrez"));
+        assertEquals(TipoDispositivo.PC, TipoDispositivo.doNome("Simulador"));
+    }
+
+    @Test
+    void tipoDesconhecidoTemPrecoProprio() {
+        TipoEquipamento sim = TipoEquipamento.doBanco(9, "Simulador", new BigDecimal("30.00"));
+        TipoEquipamento pc = TipoEquipamento.doBanco(1, "PC", new BigDecimal("10.00"));
+        assertEquals(TipoDispositivo.PC, sim.categoria(), "só o ícone é o do PC");
+        assertEquals(new BigDecimal("10.00"), pc.valorHora(), "o preço do PC não é sobrescrito");
+        assertEquals(new BigDecimal("30.00"), new Dispositivo(5, "SIM01", sim).getValorHora());
+    }
+
+    @Test
     void hashFalsoTemOMesmoCustoDosHashesReais() {
         assertEquals(Senhas.CUSTO, Senhas.custoDe(Senhas.HASH_FALSO));
         assertEquals(Senhas.CUSTO, Senhas.custoDe(Senhas.gerarHash("abc12345".toCharArray())));

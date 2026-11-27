@@ -54,8 +54,6 @@ class GestaoGerenteTest {
     @AfterEach
     void sair() {
         Contexto.sair();
-        // volta o preço padrão em memória (os enums são compartilhados entre os testes)
-        TipoDispositivo.PC.definirDoBanco(TipoDispositivo.PC.getIdTipo(), new BigDecimal("10.00"));
     }
 
     private Cliente cliente(int id) {
@@ -101,9 +99,9 @@ class GestaoGerenteTest {
         loja.tipos().forEach(t -> tipos.put(t, new BigDecimal("10.00")));
         tipos.put("PC", new BigDecimal("12.50"));
         loja.alterarPrecos(tipos, new BigDecimal("200.00"));
-        assertEquals(new BigDecimal("12.50"), TipoDispositivo.PC.getValorHora(), "as telas já mostram o novo preço");
-        assertEquals(new BigDecimal("200.00"), Plano.CLUBE.getValor());
         model.recarregarDispositivos();
+        assertEquals(new BigDecimal("12.50"), disp(pc1).getValorHora(), "as telas mostram o novo preço ao recarregar");
+        assertEquals(new BigDecimal("200.00"), model.getMensalidadeClube());
         Sessao depois = model.iniciarSessao(cliente(bia), model.getDispositivos().stream()
                 .filter(d -> d.getNome().equals("PC02")).findFirst().orElseThrow(), 60);
         try (Connection c = app()) {
@@ -113,6 +111,18 @@ class GestaoGerenteTest {
         Map<String, BigDecimal> ruim = new LinkedHashMap<>(tipos);
         ruim.put("PC", new BigDecimal("-1"));
         assertThrows(IllegalArgumentException.class, () -> loja.alterarPrecos(ruim, new BigDecimal("180.00")));
+        loja.alterarPrecos(Map.of("PC", new BigDecimal("10.00")), new BigDecimal("180.00"));
+    }
+
+    @Test
+    void sessaoCobraOPrecoDoBancoMesmoComATelaDesatualizada() throws SQLException {
+        Dispositivo velho = disp(pc1); // lista lida antes da mudança de preço (ex.: outro computador)
+        loja.alterarPrecos(Map.of("PC", new BigDecimal("14.00")), new BigDecimal("180.00"));
+        Sessao s = model.iniciarSessao(cliente(ana), velho, 60);
+        try (Connection c = app()) {
+            assertEquals(1, Sql.contar(c, "SELECT COUNT(*) FROM sessao WHERE id_sessao = ? AND valor_hora_contratado = 14.00",
+                    s.getIdSessao()));
+        }
         loja.alterarPrecos(Map.of("PC", new BigDecimal("10.00")), new BigDecimal("180.00"));
     }
 

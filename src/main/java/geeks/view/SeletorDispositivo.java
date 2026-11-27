@@ -112,7 +112,7 @@ public class SeletorDispositivo extends JPanel {
             g.drawString(dispositivo.getNome(), 64, h / 2 - 3);
             g.setFont(Tema.fonte(Font.PLAIN, 13));
             g.setColor(ocupado ? Tema.VERMELHO : Tema.CINZA);
-            g.drawString(ocupado ? "Em uso agora" : Formatador.moeda(dispositivo.getTipo().getValorHora()) + "/hora", 64, h / 2 + 15);
+            g.drawString(ocupado ? "Em uso agora" : Formatador.moeda(dispositivo.getValorHora()) + "/hora", 64, h / 2 + 15);
             if (sel) {
                 new Icone(Icone.Tipo.CHECK, 16, Tema.AMARELO).paintIcon(this, g, w - 28, h - 26);
             }

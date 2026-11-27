@@ -53,9 +53,9 @@ public class FormNovaSessao extends FormularioGeeks {
         Integer min = getMinutos();
         String quanto;
         if (min == null) {
-            quanto = "tempo livre (mínimo de 1 h) - " + Formatador.moeda(d.getTipo().getValorHora()) + " por hora";
+            quanto = "tempo livre (mínimo de 1 h) - " + Formatador.moeda(d.getValorHora()) + " por hora";
         } else {
-            BigDecimal valor = d.getTipo().getValorHora().multiply(BigDecimal.valueOf(min))
+            BigDecimal valor = d.getValorHora().multiply(BigDecimal.valueOf(min))
                     .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
             quanto = "até " + LocalTime.now().plusMinutes(min).format(DateTimeFormatter.ofPattern("HH:mm"))
                     + " - " + Formatador.moeda(valor);

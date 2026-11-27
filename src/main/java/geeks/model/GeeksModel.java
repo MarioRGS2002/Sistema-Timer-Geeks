@@ -51,8 +51,17 @@ public class GeeksModel {
     /** Todos os equipamentos por id, inclusive em manutenção (reservas e histórico deles continuam visíveis). */
     private volatile Map<Integer, Dispositivo> dispositivoPorId = Map.of();
 
+    /** Plano do Clube lido junto com os equipamentos (null = linha 'Clube Geeks' não existe). */
+    private volatile PlanoClube planoClube;
+
     public GeeksModel() {
         recarregarDispositivos();
+    }
+
+    /** Mensalidade do Clube para mostrar na tela (null = plano não cadastrado no banco). */
+    public BigDecimal getMensalidadeClube() {
+        PlanoClube p = planoClube;
+        return p == null ? null : p.mensalidade();
     }
 
     // ---------- Clientes ----------
@@ -279,15 +288,18 @@ public class GeeksModel {
             return;
         }
         Transacao.executar(c -> {
+            PlanoClube clube = equipamentoDAO.planoClube(c).orElseThrow(() -> new IllegalStateException(
+                    "O plano \"Clube Geeks\" não está cadastrado no banco. Avise o gerente."));
             Optional<Integer> ativa = assinaturaDAO.ativaParaAtualizar(c, cliente.getIdCliente());
             int idAssinatura;
             if (ativa.isPresent()) {
                 idAssinatura = ativa.get();
                 assinaturaDAO.renovar(c, idAssinatura, hoje);
             } else {
-                idAssinatura = assinaturaDAO.criar(c, Plano.CLUBE.getIdPlano(), cliente.getIdCliente(), hoje);
+                idAssinatura = assinaturaDAO.criar(c, clube.idPlano(), cliente.getIdCliente(), hoje);
             }
-            pagamentoDAO.registrar(c, LocalDateTime.now(), Plano.CLUBE.getValor(), null, PagamentoDAO.ASSINATURA,
+            // cobra a mensalidade atual do banco (não um valor guardado na memória)
+            pagamentoDAO.registrar(c, LocalDateTime.now(), clube.mensalidade(), null, PagamentoDAO.ASSINATURA,
                     idForma(c, formaPagamento), idFuncionario, null, null, idAssinatura);
             return null;
         });
@@ -361,7 +373,8 @@ public class GeeksModel {
             }
             try {
                 TipoTempo tipo = previsto == null ? TipoTempo.ABERTO : TipoTempo.FECHADO;
-                int id = sessaoDAO.abrir(c, tipo.name(), agora, previsto, dispositivo.getTipo().getValorHora(),
+                // preço da hora lido agora do banco (a lista da tela pode ser de antes de uma mudança de preço)
+                int id = sessaoDAO.abrir(c, tipo.name(), agora, previsto, equipamentoDAO.valorHora(c, dispositivo.getIdEquipamento()),
                         dispositivo.getIdEquipamento(), idFuncionario, cliente.getIdCliente());
                 if (daReserva.isPresent()) {
                     reservaDAO.vincularSessao(c, daReserva.get().idReserva, id);
@@ -411,7 +424,7 @@ public class GeeksModel {
     /** Relê a lista de equipamentos (depois de cadastrar ou mudar manutenção na tela Loja). */
     public void recarregarDispositivos() {
         List<List<Dispositivo>> novos = Transacao.consultar(c -> {
-            equipamentoDAO.carregarTiposEPlano(c);
+            planoClube = equipamentoDAO.planoClube(c).orElse(null);
             return List.of(equipamentoDAO.listarUtilizaveis(c), equipamentoDAO.listarTodosDispositivos(c));
         });
         Map<Integer, Dispositivo> porId = new HashMap<>();
@@ -732,7 +745,7 @@ public class GeeksModel {
 
     /** Valor previsto de uma reserva (valor/hora do tipo x duração). */
     public static BigDecimal valorReserva(Dispositivo d, int minutos) {
-        return d.getTipo().getValorHora().multiply(BigDecimal.valueOf(minutos))
+        return d.getValorHora().multiply(BigDecimal.valueOf(minutos))
                 .divide(BigDecimal.valueOf(60), 2, RoundingMode.HALF_UP);
     }
 
@@ -922,7 +935,8 @@ public class GeeksModel {
         Dispositivo d = dispositivo(l.idEquipamento);
         if (d == null) {
             LOG.warning(() -> "Sessão " + l.idSessao + " com equipamento inexistente: " + l.idEquipamento);
-            d = new Dispositivo(l.idEquipamento, "(equipamento não encontrado)", TipoDispositivo.PC);
+            d = new Dispositivo(l.idEquipamento, "(equipamento não encontrado)",
+                    new TipoEquipamento(l.idTipo, "?", l.valorHora, TipoDispositivo.PC));
         }
         return new Sessao(l.idSessao, cliente, d, l.inicio, l.previsto, l.fim, TipoTempo.valueOf(l.tipoTempo),
                 l.valorHora, gratisDisponivel, l.valorTotal, l.entradaPaga);

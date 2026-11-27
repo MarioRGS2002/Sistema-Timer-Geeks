@@ -74,7 +74,7 @@ public class LojaModel {
     /** Preços atuais: valor da hora de cada tipo (na ordem) e, por último, "Clube Geeks" -> mensalidade. */
     public Map<String, BigDecimal> precos() {
         Map<String, BigDecimal> m = new LinkedHashMap<>(Transacao.consultar(dao::precosPorTipo));
-        m.put(Plano.CLUBE.getNome(), Plano.CLUBE.getValor());
+        Transacao.consultar(dao::planoClube).ifPresent(p -> m.put(Plano.CLUBE.getNome(), p.mensalidade()));
         return m;
     }
 
@@ -90,8 +90,7 @@ public class LojaModel {
                 dao.alterarValorHora(c, e.getKey(), e.getValue().setScale(2, RoundingMode.HALF_UP));
             }
             dao.alterarMensalidadeClube(c, mensalidadeClube.setScale(2, RoundingMode.HALF_UP));
-            dao.carregarTiposEPlano(c); // atualiza os valores que as telas mostram
-            return null;
+            return null; // as telas passam a mostrar o novo preço ao recarregar (GeeksModel.recarregarDispositivos)
         });
     }
 

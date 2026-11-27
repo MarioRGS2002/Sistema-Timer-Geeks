@@ -82,6 +82,7 @@ public class GeeksController {
         view.addListenerSair(e -> sair());
         view.getPainelSessoes().setMostrarFaturamento(gerente);
         view.getPainelClube().setPodeCancelar(gerente);
+        view.getPainelClube().atualizarPreco(model.getMensalidadeClube());
 
         // A cada 30 segundos: tempo e valor das sessões ativas e os avisos (tempo acabando, reserva chegando)
         timer = new Timer(30_000, e -> {
@@ -327,7 +328,7 @@ public class GeeksController {
         try {
             loja.alterarPrecos(tipos, clube);
             model.recarregarDispositivos();
-            view.getPainelClube().atualizarPreco();
+            view.getPainelClube().atualizarPreco(model.getMensalidadeClube());
             atualizarLoja();
             atualizarSessoes();
             Dialogos.sucesso(view, "Preços salvos. Valem para as sessões que começarem a partir de agora.");
@@ -787,8 +788,15 @@ public class GeeksController {
         if (clienteDoClube == null) {
             return;
         }
+        model.recarregarDispositivos(); // relê a mensalidade (o gerente pode ter mudado em outro computador)
+        BigDecimal mensalidade = model.getMensalidadeClube();
+        view.getPainelClube().atualizarPreco(mensalidade);
+        if (mensalidade == null) {
+            Dialogos.erro(view, "O plano \"Clube Geeks\" não está cadastrado no banco. Avise o gerente.");
+            return;
+        }
         String msg = "Mensalidade do " + plano.getNome() + " para " + clienteDoClube.getNome() + ".";
-        String forma = Dialogos.pedirPagamento(view, "Assinar clube", msg, plano.getValor(), model.getFormasPagamento(), "Assinar");
+        String forma = Dialogos.pedirPagamento(view, "Assinar clube", msg, mensalidade, model.getFormasPagamento(), "Assinar");
         if (forma != null) {
             model.assinarPlano(clienteDoClube, plano, forma);
             mostrarClienteDoClube();

@@ -1,12 +1,11 @@
 package geeks.model;
 
-import java.math.BigDecimal;
 import java.text.Normalizer;
 import java.util.Locale;
 
 /**
- * Tipos de equipamento conhecidos pela interface (cor e ícone de cada um).
- * O valor por hora vem da tabela tipo_equipamento e é carregado ao iniciar o sistema.
+ * Categoria visual do equipamento (cor e ícone na interface). NÃO guarda preço nem id:
+ * esses dados ficam em {@link TipoEquipamento}, lido da tabela tipo_equipamento.
  */
 public enum TipoDispositivo {
     PC("PC"),
@@ -15,8 +14,6 @@ public enum TipoDispositivo {
     XADREZ("Xadrez");
 
     private final String rotulo;
-    private volatile BigDecimal valorHora = BigDecimal.ZERO;
-    private volatile int idTipo;
 
     TipoDispositivo(String rotulo) {
         this.rotulo = rotulo;
@@ -26,21 +23,10 @@ public enum TipoDispositivo {
         return rotulo;
     }
 
-    public BigDecimal getValorHora() {
-        return valorHora;
-    }
-
-    public int getIdTipo() {
-        return idTipo;
-    }
-
-    /** Atualiza com os dados da tabela tipo_equipamento. */
-    public void definirDoBanco(int idTipo, BigDecimal valorHora) {
-        this.idTipo = idTipo;
-        this.valorHora = valorHora;
-    }
-
-    /** Converte o nome gravado em tipo_equipamento.nome (ex.: "Nintendo Switch"). */
+    /**
+     * Categoria para o nome gravado em tipo_equipamento.nome (ex.: "Nintendo Switch").
+     * Nome desconhecido usa o ícone de PC (só a aparência; o preço é do próprio tipo).
+     */
     public static TipoDispositivo doNome(String nome) {
         String n = normalizar(nome);
         for (TipoDispositivo t : values()) {
@@ -48,7 +34,8 @@ public enum TipoDispositivo {
                 return t;
             }
         }
-        if (n.contains("play") || n.contains("ps")) {
+        // palavras inteiras: "PS5", "PS 4", "Playstation 5" (e não "laptops")
+        if (n.contains("playstation") || n.matches(".*\\bps ?\\d?\\b.*")) {
             return PLAYSTATION;
         }
         if (n.contains("switch") || n.contains("nintendo")) {

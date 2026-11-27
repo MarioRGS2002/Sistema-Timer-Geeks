@@ -61,10 +61,10 @@ public class PainelClube extends PainelPagina {
         this.listenerVencendo = l;
     }
 
-    /** Mostra a mensalidade atual (depois de o gerente mudar o preço na tela Loja). */
-    public void atualizarPreco() {
+    /** Mostra a mensalidade atual (ao abrir e depois de o gerente mudar o preço na tela Loja). */
+    public void atualizarPreco(java.math.BigDecimal mensalidade) {
         if (lbPreco != null) {
-            lbPreco.setText(Formatador.moeda(Plano.CLUBE.getValor()));
+            lbPreco.setText(mensalidade == null ? "Plano não cadastrado" : Formatador.moeda(mensalidade));
         }
     }
 
@@ -124,7 +124,7 @@ public class PainelClube extends PainelPagina {
         c.add(bloco);
         c.add(Box.createVerticalStrut(8));
         c.add(centralizar(Componentes.rotulo(plano.getNome(), Font.BOLD | Font.ITALIC, 30, Tema.FUNDO)));
-        lbPreco = Componentes.rotulo(Formatador.moeda(plano.getValor()), Font.BOLD | Font.ITALIC, 40, Tema.FUNDO);
+        lbPreco = Componentes.rotulo("...", Font.BOLD | Font.ITALIC, 40, Tema.FUNDO); // preço: atualizarPreco
         c.add(centralizar(lbPreco));
         c.add(Box.createVerticalStrut(12));
         JPanel beneficios = Componentes.transparente(new GridLayout(0, 1, 0, 6));
