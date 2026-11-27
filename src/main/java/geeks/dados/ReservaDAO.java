@@ -1,5 +1,6 @@
 package geeks.dados;
 
+import geeks.model.StatusReserva;
 import geeks.model.RegraNegocioException;
 import java.math.BigDecimal;
 import java.sql.Connection;
@@ -34,7 +35,7 @@ public class ReservaDAO {
                           int janelaMinutos) throws SQLException {
         return Sql.contar(c, "SELECT COUNT(*) FROM reserva "
                         + "WHERE id_equipamento = ? AND id_reserva <> ? "
-                        + "AND status_reserva IN ('PENDENTE_ENTRADA','CONFIRMADA') "
+                        + "AND status_reserva IN " + StatusReserva.ATIVAS_SQL + " "
                         + "AND inicio_previsto < ? AND fim_previsto > ?",
                 idEquipamento, idIgnorar, fim.plusMinutes(janelaMinutos), inicio.minusMinutes(janelaMinutos));
     }
@@ -43,13 +44,13 @@ public class ReservaDAO {
                        BigDecimal percentualEntrada, BigDecimal valorEntrada, int idCliente, int idEquipamento) throws SQLException {
         return Sql.inserir(c, "INSERT INTO reserva (inicio_previsto, fim_previsto, status_reserva, valor_previsto, "
                         + "percentual_entrada_minima, valor_entrada_minima, id_cliente, id_equipamento) "
-                        + "VALUES (?, ?, 'PENDENTE_ENTRADA', ?, ?, ?, ?, ?)",
+                        + "VALUES (?, ?, " + StatusReserva.PENDENTE_ENTRADA.sql() + ", ?, ?, ?, ?, ?)",
                 inicio, fim, valorPrevisto, percentualEntrada, valorEntrada, idCliente, idEquipamento);
     }
 
     public Linha travar(Connection c, int idReserva) throws SQLException {
         List<Linha> l = listar(c, "SELECT r.id_reserva, r.id_cliente, r.id_equipamento, r.inicio_previsto, r.fim_previsto "
-                + "FROM reserva AS r WHERE r.id_reserva = ? AND r.status_reserva IN ('PENDENTE_ENTRADA','CONFIRMADA') "
+                + "FROM reserva AS r WHERE r.id_reserva = ? AND r.status_reserva IN " + StatusReserva.ATIVAS_SQL + " "
                 + "FOR UPDATE", idReserva);
         if (l.isEmpty()) {
             throw new RegraNegocioException("Essa reserva não está mais ativa.");
@@ -63,20 +64,20 @@ public class ReservaDAO {
     }
 
     public int cancelar(Connection c, int idReserva) throws SQLException {
-        return Sql.atualizar(c, "UPDATE reserva SET status_reserva = 'CANCELADA' "
-                + "WHERE id_reserva = ? AND status_reserva IN ('PENDENTE_ENTRADA','CONFIRMADA')", idReserva);
+        return Sql.atualizar(c, "UPDATE reserva SET status_reserva = " + StatusReserva.CANCELADA.sql() + " "
+                + "WHERE id_reserva = ? AND status_reserva IN " + StatusReserva.ATIVAS_SQL, idReserva);
     }
 
     /** Cliente não veio (migration V6). Só reserva ainda ativa e sem sessão. */
     public int marcarNaoCompareceu(Connection c, int idReserva) throws SQLException {
-        return Sql.atualizar(c, "UPDATE reserva SET status_reserva = 'NAO_COMPARECEU' WHERE id_reserva = ? "
-                + "AND status_reserva IN ('PENDENTE_ENTRADA','CONFIRMADA') AND id_sessao IS NULL", idReserva);
+        return Sql.atualizar(c, "UPDATE reserva SET status_reserva = " + StatusReserva.NAO_COMPARECEU.sql() + " WHERE id_reserva = ? "
+                + "AND status_reserva IN " + StatusReserva.ATIVAS_SQL + " AND id_sessao IS NULL", idReserva);
     }
 
     /** Reservas ativas com início em [inicio, fim). */
     public List<Linha> ativasNoPeriodo(Connection c, LocalDateTime inicio, LocalDateTime fim) throws SQLException {
         return listar(c, "SELECT r.id_reserva, r.id_cliente, r.id_equipamento, r.inicio_previsto, r.fim_previsto "
-                + "FROM reserva AS r WHERE r.status_reserva IN ('PENDENTE_ENTRADA','CONFIRMADA') "
+                + "FROM reserva AS r WHERE r.status_reserva IN " + StatusReserva.ATIVAS_SQL + " "
                 + "AND r.inicio_previsto >= ? AND r.inicio_previsto < ? ORDER BY r.inicio_previsto", inicio, fim);
     }
 
@@ -95,7 +96,7 @@ public class ReservaDAO {
     public Optional<Linha> proximaAtiva(Connection c, int idEquipamento, LocalDateTime agora) throws SQLException {
         return listar(c, "SELECT r.id_reserva, r.id_cliente, r.id_equipamento, r.inicio_previsto, r.fim_previsto "
                 + "FROM reserva AS r WHERE r.id_equipamento = ? "
-                + "AND r.status_reserva IN ('PENDENTE_ENTRADA','CONFIRMADA') "
+                + "AND r.status_reserva IN " + StatusReserva.ATIVAS_SQL + " "
                 + "AND r.id_sessao IS NULL AND r.fim_previsto > ? "
                 + "ORDER BY r.inicio_previsto LIMIT 1", idEquipamento, agora).stream().findFirst();
     }
@@ -108,7 +109,7 @@ public class ReservaDAO {
                                               int janelaMinutos) throws SQLException {
         return listar(c, "SELECT r.id_reserva, r.id_cliente, r.id_equipamento, r.inicio_previsto, r.fim_previsto "
                 + "FROM reserva AS r WHERE r.id_equipamento = ? AND r.id_cliente = ? "
-                + "AND r.status_reserva IN ('PENDENTE_ENTRADA','CONFIRMADA') AND r.id_sessao IS NULL "
+                + "AND r.status_reserva IN " + StatusReserva.ATIVAS_SQL + " AND r.id_sessao IS NULL "
                 + "AND r.inicio_previsto < ? AND r.fim_previsto > ? "
                 + "ORDER BY r.inicio_previsto LIMIT 1 FOR UPDATE",
                 idEquipamento, idCliente, agora.plusMinutes(janelaMinutos), agora).stream().findFirst();
@@ -116,13 +117,13 @@ public class ReservaDAO {
 
     /** A reserva virou sessão: liga as duas e marca a reserva como CONCLUIDA. */
     public void vincularSessao(Connection c, int idReserva, int idSessao) throws SQLException {
-        Sql.atualizar(c, "UPDATE reserva SET id_sessao = ?, status_reserva = 'CONCLUIDA' WHERE id_reserva = ?",
+        Sql.atualizar(c, "UPDATE reserva SET id_sessao = ?, status_reserva = " + StatusReserva.CONCLUIDA.sql() + " WHERE id_reserva = ?",
                 idSessao, idReserva);
     }
 
     /** Entrada paga: a reserva passa de PENDENTE_ENTRADA para CONFIRMADA. */
     public void confirmarEntrada(Connection c, int idReserva) throws SQLException {
-        Sql.atualizar(c, "UPDATE reserva SET status_reserva = 'CONFIRMADA' WHERE id_reserva = ?", idReserva);
+        Sql.atualizar(c, "UPDATE reserva SET status_reserva = " + StatusReserva.CONFIRMADA.sql() + " WHERE id_reserva = ?", idReserva);
     }
 
     /** Total já pago de entrada na reserva que virou esta sessão (0 se não veio de reserva). */
@@ -135,20 +136,6 @@ public class ReservaDAO {
         }
     }
 
-    /** Fim previsto da sessão FECHADA em andamento no equipamento (vazio se não houver). */
-    public Optional<LocalDateTime> sessaoFechadaAte(Connection c, int idEquipamento) throws SQLException {
-        try (PreparedStatement ps = Sql.preparar(c, "SELECT s.horario_previsto FROM sessao AS s WHERE s.id_equipamento = ? "
-                + "AND s.horario_fim IS NULL AND s.tipo_tempo = 'FECHADO'", idEquipamento);
-             ResultSet rs = ps.executeQuery()) {
-            return rs.next() ? Optional.ofNullable(Sql.dataHora(rs, "horario_previsto")) : Optional.empty();
-        }
-    }
-
-    /** Há sessão ABERTA (sem hora para acabar) em andamento no equipamento? */
-    public boolean sessaoAbertaEmAndamento(Connection c, int idEquipamento) throws SQLException {
-        return Sql.contar(c, "SELECT COUNT(*) FROM sessao WHERE id_equipamento = ? AND horario_fim IS NULL "
-                + "AND tipo_tempo = 'ABERTO'", idEquipamento) > 0;
-    }
 
     private List<Linha> listar(Connection c, String sql, Object... params) throws SQLException {
         List<Linha> lista = new ArrayList<>();

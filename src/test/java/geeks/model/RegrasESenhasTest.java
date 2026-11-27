@@ -72,6 +72,18 @@ class RegrasESenhasTest {
     }
 
     @Test
+    void relogioFixoPermiteTestarRegrasDeData() {
+        try {
+            Relogio.usar(java.time.Clock.fixed(java.time.Instant.parse("2030-03-15T12:00:00Z"), java.time.ZoneOffset.UTC));
+            Cliente faz18Amanha = new Cliente(1, "Bia", java.time.LocalDate.of(2012, 3, 16), "", "", "");
+            assertTrue(faz18Amanha.isMenor());
+            assertEquals(5, new GeeksModel.ClubeVencendo(faz18Amanha, java.time.LocalDate.of(2030, 3, 20)).diasParaVencer());
+        } finally {
+            Relogio.doSistema();
+        }
+    }
+
+    @Test
     void hashFalsoTemOMesmoCustoDosHashesReais() {
         assertEquals(Senhas.CUSTO, Senhas.custoDe(Senhas.HASH_FALSO));
         assertEquals(Senhas.CUSTO, Senhas.custoDe(Senhas.gerarHash("abc12345".toCharArray())));

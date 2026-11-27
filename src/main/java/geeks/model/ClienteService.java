@@ -1,0 +1,194 @@
+package geeks.model;
+
+import geeks.dados.ClienteDAO;
+import geeks.dados.CreditoDAO;
+import geeks.dados.Transacao;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/** Cadastro, correção, busca e ficha dos clientes (regras de nome, nascimento, CPF e responsável). */
+public class ClienteService {
+    private final ClienteDAO clienteDAO = new ClienteDAO();
+    private final CreditoDAO creditoDAO = new CreditoDAO();
+
+    /**
+     * Cadastra o cliente com a data de nascimento e, se houver, o responsável (nome, CPF, telefone,
+     * parentesco). Menor de 18 anos exige responsável com nome e CPF válido.
+     */
+    public Cliente cadastrar(String nome, String nascimentoTxt, String telefone, String cpf,
+                             String respNome, String respCpf, String respTelefone, String respParentesco) {
+        DadosCliente d = validar(nome, nascimentoTxt, telefone, cpf, respNome, respCpf, respTelefone, respParentesco);
+        LocalDate hoje = Relogio.hoje();
+        return Transacao.executar(c -> {
+            if (clienteDAO.existeCpf(c, d.cpf())) {
+                throw new IllegalArgumentException("Já existe um cliente cadastrado com esse CPF.");
+            }
+            int id = clienteDAO.inserir(c, d.nome(), d.nascimento(), d.tel(), d.cpf());
+            if (d.temResponsavel()) {
+                clienteDAO.inserirResponsavel(c, id, d.rNome(), d.rCpf(), d.rTel(), d.rPar());
+            }
+            return clienteDAO.porId(c, id, hoje).orElseThrow();
+        });
+    }
+
+    /**
+     * Corrige o cadastro (nome, nascimento, telefone e responsável). O CPF não muda: é a identidade
+     * do cliente. As mesmas regras do cadastro valem aqui.
+     */
+    public Cliente atualizar(int idCliente, String nome, String nascimentoTxt, String telefone,
+                             String respNome, String respCpf, String respTelefone, String respParentesco) {
+        LocalDate hoje = Relogio.hoje();
+        Cliente atual = Transacao.consultar(c -> clienteDAO.porId(c, idCliente, hoje).orElse(null));
+        if (atual == null) {
+            throw new IllegalArgumentException("Cliente não encontrado.");
+        }
+        DadosCliente d = validar(nome, nascimentoTxt, telefone, atual.getCpf(), respNome, respCpf, respTelefone, respParentesco);
+        return Transacao.executar(c -> {
+            clienteDAO.atualizar(c, idCliente, d.nome(), d.nascimento(), d.tel());
+            if (d.temResponsavel()) {
+                clienteDAO.salvarResponsavel(c, idCliente, d.rNome(), d.rCpf(), d.rTel(), d.rPar());
+            }
+            return clienteDAO.porId(c, idCliente, hoje).orElseThrow();
+        });
+    }
+
+    /** Dados do cliente já conferidos (mesmas regras para cadastrar e editar). */
+    record DadosCliente(String nome, LocalDate nascimento, String tel, String cpf, boolean temResponsavel,
+                        String rNome, String rCpf, String rTel, String rPar) {
+    }
+
+    /** Confere os campos digitados (sem banco). @throws IllegalArgumentException com a mensagem para a tela */
+    static DadosCliente validar(String nome, String nascimentoTxt, String telefone, String cpf,
+                                String respNome, String respCpf, String respTelefone, String respParentesco) {
+        if (nome == null || nome.isBlank()) {
+            throw new IllegalArgumentException("Informe o nome do cliente.");
+        }
+        if (nome.trim().length() > 100) {
+            throw new IllegalArgumentException("O nome pode ter no máximo 100 caracteres.");
+        }
+        LocalDate hoje = Relogio.hoje();
+        LocalDate nascimento = lerData(nascimentoTxt);
+        if (nascimento == null || nascimento.isAfter(hoje) || nascimento.isBefore(hoje.minusYears(120))) {
+            throw new IllegalArgumentException("Informe a data de nascimento no formato dd/mm/aaaa (ex.: 15/03/2010).");
+        }
+        String cpfNumeros = Cpf.numeros(cpf);
+        if (!Cpf.valido(cpfNumeros)) {
+            throw new IllegalArgumentException("CPF inválido.");
+        }
+        String tel = telefone == null ? "" : telefone.trim();
+        int digitosTel = tel.replaceAll("\\D", "").length();
+        if (tel.length() > 20 || (digitosTel > 0 && digitosTel < 10)) {
+            throw new IllegalArgumentException("Telefone inválido: informe o DDD e o número (10 ou 11 dígitos).");
+        }
+        boolean menor = nascimento.plusYears(18).isAfter(hoje);
+        String rNome = respNome == null ? "" : respNome.trim();
+        String rCpf = Cpf.numeros(respCpf);
+        String rTel = respTelefone == null ? "" : respTelefone.trim();
+        String rPar = respParentesco == null ? "" : respParentesco.trim();
+        boolean temResponsavel = !rNome.isEmpty() || !rCpf.isEmpty();
+        if (menor && !temResponsavel) {
+            throw new IllegalArgumentException("Clientes menores de 18 anos precisam de um responsável (nome e CPF).");
+        }
+        if (temResponsavel) {
+            if (rNome.isEmpty() || rNome.length() > 100) {
+                throw new IllegalArgumentException("Informe o nome do responsável (até 100 caracteres).");
+            }
+            if (!Cpf.valido(rCpf)) {
+                throw new IllegalArgumentException("CPF do responsável inválido.");
+            }
+            if (rCpf.equals(cpfNumeros)) {
+                throw new IllegalArgumentException("O CPF do responsável não pode ser o mesmo do cliente.");
+            }
+            String telDig = tel.replaceAll("\\D", "");
+            if (!telDig.isEmpty() && telDig.equals(rTel.replaceAll("\\D", ""))) {
+                throw new IllegalArgumentException("O telefone do responsável não pode ser o mesmo do cliente.");
+            }
+            int digitosRTel = rTel.replaceAll("\\D", "").length();
+            if (rTel.length() > 20 || (digitosRTel > 0 && digitosRTel < 10)) {
+                throw new IllegalArgumentException("Telefone do responsável inválido: informe o DDD e o número.");
+            }
+            if (rPar.length() > 50) {
+                throw new IllegalArgumentException("Parentesco grande demais (até 50 caracteres).");
+            }
+        }
+        return new DadosCliente(nome.trim(), nascimento, tel, cpfNumeros, temResponsavel, rNome, rCpf, rTel, rPar);
+    }
+
+    /** dd/mm/aaaa, d/m/aaaa ou só os 8 números (ddmmaaaa). null se inválida. */
+    static LocalDate lerData(String txt) {
+        if (txt == null) {
+            return null;
+        }
+        String t = txt.trim();
+        try {
+            if (t.matches("\\d{8}")) {
+                return LocalDate.of(Integer.parseInt(t.substring(4)), Integer.parseInt(t.substring(2, 4)),
+                        Integer.parseInt(t.substring(0, 2)));
+            }
+            String[] p = t.split("[/.-]");
+            if (p.length == 3 && p[2].length() == 4) {
+                return LocalDate.of(Integer.parseInt(p[2]), Integer.parseInt(p[1]), Integer.parseInt(p[0]));
+            }
+        } catch (RuntimeException e) {
+            return null; // dia/mês inexistente (ex.: 31/02)
+        }
+        return null;
+    }
+
+    /** Ficha completa do cliente (janela "Dados do usuário"); null se não existir. */
+    public FichaCliente ficha(int idCliente) {
+        LocalDate hoje = Relogio.hoje();
+        return Transacao.consultar(c -> {
+            Optional<Cliente> cl = clienteDAO.porId(c, idCliente, hoje);
+            if (cl.isEmpty()) {
+                return null;
+            }
+            Map<String, Object> f = clienteDAO.ficha(c, idCliente);
+            LocalDate clubeAte = (LocalDate) f.get("clubeAte");
+            if (clubeAte != null && clubeAte.isBefore(hoje)) {
+                clubeAte = null; // vencida: não está em dia
+            }
+            return new FichaCliente(cl.get(), (String) f.get("respNome"), (String) f.get("respParentesco"),
+                    (String) f.get("respCpf"), (String) f.get("respTelefone"), clubeAte,
+                    creditoDAO.saldo(c, idCliente, hoje), (LocalDateTime) f.get("cadastro"),
+                    f.get("sessoes") == null ? 0 : (Long) f.get("sessoes"), (LocalDateTime) f.get("ultimaVisita"));
+        });
+    }
+
+    /** Busca para o Clube: por CPF (11 números) um cliente; por nome, todos os parecidos (para escolher). */
+    public List<Cliente> buscarVarios(String termo) {
+        if (termo == null || termo.isBlank()) {
+            return List.of();
+        }
+        String numeros = Cpf.numeros(termo);
+        LocalDate hoje = Relogio.hoje();
+        return Transacao.consultar(c -> numeros.length() == 11
+                ? clienteDAO.porCpf(c, numeros, hoje).map(List::of).orElse(List.of())
+                : clienteDAO.listarPorParteDoNome(c, termo.trim(), hoje));
+    }
+
+    /** Busca por CPF (somente números) ou por parte do nome. */
+    public Cliente buscar(String termo) {
+        if (termo == null || termo.isBlank()) {
+            return null;
+        }
+        String numeros = Cpf.numeros(termo);
+        LocalDate hoje = Relogio.hoje();
+        return Transacao.consultar(c -> {
+            Optional<Cliente> r = numeros.length() == 11
+                    ? clienteDAO.porCpf(c, numeros, hoje)
+                    : clienteDAO.porParteDoNome(c, termo.trim(), hoje);
+            return r.orElse(null);
+        });
+    }
+
+    /** Clientes ativos, por nome. */
+    public List<Cliente> ativos() {
+        LocalDate hoje = Relogio.hoje();
+        return Transacao.consultar(c -> clienteDAO.listarAtivos(c, hoje));
+    }
+}

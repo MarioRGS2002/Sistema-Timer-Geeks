@@ -32,9 +32,9 @@ public class LojaModel {
 
     public List<Equipamento> equipamentos() {
         Contexto.exigirGerente();
-        LocalDateTime agora = LocalDateTime.now();
+        LocalDateTime agora = Relogio.agora();
         return Transacao.consultar(c -> dao.listarTodos(c, agora).stream()
-                .map(r -> new Equipamento((int) r[0], (String) r[1], (String) r[2], (String) r[3], (int) r[4])).toList());
+                .map(r -> new Equipamento(r.id(), r.identificador(), r.tipo(), r.status(), r.reservasFuturas())).toList());
     }
 
     public List<String> tipos() {
@@ -59,15 +59,15 @@ public class LojaModel {
      */
     public int manutencao(int idEquipamento, boolean emManutencao) {
         Contexto.exigirGerente();
-        LocalDateTime agora = LocalDateTime.now();
+        LocalDateTime agora = Relogio.agora();
         return Transacao.executar(c -> {
             String status = dao.statusTravando(c, idEquipamento);
             if (emManutencao && "EM_USO".equals(status)) {
                 throw new RegraNegocioException("Esse equipamento está em uso agora. Encerre a sessão antes de colocar em manutenção.");
             }
             dao.definirManutencao(c, idEquipamento, emManutencao);
-            return dao.listarTodos(c, agora).stream().filter(r -> (int) r[0] == idEquipamento)
-                    .mapToInt(r -> (int) r[4]).findFirst().orElse(0);
+            return dao.listarTodos(c, agora).stream().filter(r -> r.id() == idEquipamento)
+                    .mapToInt(geeks.dados.EquipamentoDAO.LinhaEquipamento::reservasFuturas).findFirst().orElse(0);
         });
     }
 

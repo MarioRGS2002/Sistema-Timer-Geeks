@@ -21,7 +21,7 @@ public class CreditoDAO {
 
     /** Saldo em minutos só do tipo de equipamento (crédito de PlayStation não vale no PC). */
     public int saldoDoTipo(Connection c, int idCliente, int idTipo, LocalDate hoje) throws SQLException {
-        return (int) Sql.contar(c, "SELECT COALESCE(SUM(minutos_restantes), 0) FROM credito_tempo "
+        return (int) Sql.numero(c, "SELECT COALESCE(SUM(minutos_restantes), 0) FROM credito_tempo "
                 + "WHERE id_cliente = ? AND id_tipo = ? AND valido_ate >= ?", idCliente, idTipo, hoje);
     }
 
@@ -55,7 +55,7 @@ public class CreditoDAO {
 
     /** Saldo em minutos: soma dos créditos com valido_ate >= hoje. */
     public int saldo(Connection c, int idCliente, LocalDate hoje) throws SQLException {
-        return (int) Sql.contar(c, "SELECT COALESCE(SUM(minutos_restantes), 0) FROM credito_tempo "
+        return (int) Sql.numero(c, "SELECT COALESCE(SUM(minutos_restantes), 0) FROM credito_tempo "
                 + "WHERE id_cliente = ? AND valido_ate >= ?", idCliente, hoje);
     }
 }

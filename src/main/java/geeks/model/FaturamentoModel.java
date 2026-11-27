@@ -18,15 +18,15 @@ import java.util.Map;
  */
 public class FaturamentoModel {
     private static final Locale BR = new Locale("pt", "BR");
-    private static final int HORA_ABRE = 9;
-    private static final int HORA_FECHA = 22;
+    private static final int HORA_ABRE = Regras.HORA_ABRE;
+    private static final int HORA_FECHA = Regras.HORA_FECHA;
     private static final String[] DIAS_CURTOS = {"Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"};
 
     private final PagamentoDAO dao = new PagamentoDAO();
 
     public SerieFaturamento serie(PeriodoFaturamento periodo, LocalDate referencia) {
         Contexto.exigirGerente();
-        LocalDateTime agora = LocalDateTime.now();
+        LocalDateTime agora = Relogio.agora();
         List<String> rotulos = new ArrayList<>();
         List<String> completos = new ArrayList<>();
         List<BigDecimal> valores = new ArrayList<>();

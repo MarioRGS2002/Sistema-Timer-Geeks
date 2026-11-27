@@ -23,6 +23,9 @@ public final class Regras {
     public static final int TOLERANCIA_CORRECAO_MINUTOS = 15;
     /** Duração da reserva quando a tela informa só o horário de início (a tela não pede o fim). */
     public static final int DURACAO_RESERVA_MINUTOS = inteiro("geeks.duracaoReservaMinutos", 60, 30, 12 * 60);
+    /** Horário de funcionamento da loja (gráfico do dia no Faturamento): abre e fecha, em horas. */
+    public static final int HORA_ABRE = inteiro("geeks.horaAbre", 9, 0, 23);
+    public static final int HORA_FECHA = inteiro("geeks.horaFecha", 22, 1, 24);
     /** Entrada mínima da reserva (% do valor previsto). */
     public static final BigDecimal PERCENTUAL_ENTRADA = decimal("geeks.percentualEntrada", "50.00", "0.00", "100.00");
     /**

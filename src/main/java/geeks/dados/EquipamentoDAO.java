@@ -1,5 +1,6 @@
 package geeks.dados;
 
+import geeks.model.StatusReserva;
 import geeks.model.RegraNegocioException;
 import geeks.model.Dispositivo;
 import geeks.model.PlanoClube;
@@ -63,17 +64,21 @@ public class EquipamentoDAO {
         return lista;
     }
 
-    /** Todos os equipamentos (inclusive em manutenção): {id, identificador, tipo, status, reservas futuras ativas}. */
-    public List<Object[]> listarTodos(Connection c, LocalDateTime agora) throws SQLException {
+    /** Equipamento na lista da Loja (inclusive em manutenção) e quantas reservas futuras ativas tem. */
+    public record LinhaEquipamento(int id, String identificador, String tipo, String status, int reservasFuturas) {
+    }
+
+    /** Todos os equipamentos (inclusive em manutenção). */
+    public List<LinhaEquipamento> listarTodos(Connection c, LocalDateTime agora) throws SQLException {
         String sql = "SELECT e.id_equipamento, e.identificador, t.nome AS tipo, e.status, "
                 + "(SELECT COUNT(*) FROM reserva AS r WHERE r.id_equipamento = e.id_equipamento "
-                + "  AND r.status_reserva IN ('PENDENTE_ENTRADA','CONFIRMADA') AND r.fim_previsto > ?) AS reservas "
+                + "  AND r.status_reserva IN " + StatusReserva.ATIVAS_SQL + " AND r.fim_previsto > ?) AS reservas "
                 + "FROM equipamento AS e INNER JOIN tipo_equipamento AS t ON t.id_tipo = e.id_tipo "
                 + "ORDER BY t.id_tipo, e.identificador";
-        List<Object[]> l = new ArrayList<>();
+        List<LinhaEquipamento> l = new ArrayList<>();
         try (PreparedStatement ps = Sql.preparar(c, sql, agora); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                l.add(new Object[]{rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5)});
+                l.add(new LinhaEquipamento(rs.getInt(1), rs.getString(2), rs.getString(3), rs.getString(4), rs.getInt(5)));
             }
         }
         return l;
@@ -155,7 +160,7 @@ public class EquipamentoDAO {
                 + "            OR (s.horario_previsto IS NULL AND ? < ? + INTERVAL ? MINUTE))) "
                 + "  AND NOT EXISTS (SELECT 1 FROM reserva AS r "
                 + "        WHERE r.id_equipamento = e2.id_equipamento "
-                + "          AND r.status_reserva IN ('PENDENTE_ENTRADA','CONFIRMADA') "
+                + "          AND r.status_reserva IN " + StatusReserva.ATIVAS_SQL + " "
                 + "          AND r.inicio_previsto < ? AND r.fim_previsto > ?) "
                 + "ORDER BY e2.identificador";
         List<String> nomes = new ArrayList<>();

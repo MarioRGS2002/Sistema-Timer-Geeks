@@ -30,7 +30,7 @@ public class PagamentoDAO {
     }
 
     public int idForma(Connection c, String nome) throws SQLException {
-        long id = Sql.contar(c, "SELECT id_forma_pagamento FROM forma_pagamento WHERE nome = ? AND ativo = 1", nome);
+        long id = Sql.numero(c, "SELECT id_forma_pagamento FROM forma_pagamento WHERE nome = ? AND ativo = 1", nome);
         if (id == 0) {
             throw new RegraNegocioException("Forma de pagamento \"" + nome + "\" não cadastrada.");
         }

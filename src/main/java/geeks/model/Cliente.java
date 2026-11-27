@@ -37,7 +37,7 @@ public class Cliente {
     /** Idade calculada a partir de data_nascimento. */
     public int getIdade() {
         // sem data (cadastro não encontrado): conta como adulto, só para a tela não quebrar
-        return dataNascimento == null ? 18 : Period.between(dataNascimento, LocalDate.now()).getYears();
+        return dataNascimento == null ? 18 : Period.between(dataNascimento, Relogio.hoje()).getYears();
     }
 
     public LocalDate getDataNascimento() {

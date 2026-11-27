@@ -19,6 +19,7 @@ import geeks.model.PeriodoFaturamento;
 import geeks.model.SerieFaturamento;
 import geeks.model.Usuario;
 import geeks.model.Plano;
+import geeks.model.Relogio;
 import geeks.model.Reserva;
 import geeks.model.Sessao;
 import geeks.view.Dialogos;
@@ -41,7 +42,7 @@ public class GeeksController {
 
     private Cliente clienteDoClube;
     private YearMonth mesAtual = YearMonth.now();
-    private LocalDate diaSelecionado = LocalDate.now();
+    private LocalDate diaSelecionado = Relogio.hoje();
 
     private final boolean gerente;
     private final FaturamentoModel faturamento = new FaturamentoModel();
@@ -49,14 +50,14 @@ public class GeeksController {
     private final geeks.model.CaixaModel caixa = new geeks.model.CaixaModel();
     private final geeks.model.LojaModel loja = new geeks.model.LojaModel();
     private final geeks.model.RelatoriosModel relatorios = new geeks.model.RelatoriosModel();
-    private LocalDate diaCaixa = LocalDate.now();
+    private LocalDate diaCaixa = Relogio.hoje();
     private final int idLogado;
     private Timer timer;
     /** Reservas já avisadas nesta execução (o aviso de sessão acabando fica marcado no banco). */
     private final java.util.Set<Integer> reservasAvisadas = new java.util.HashSet<>();
     private boolean mostrandoAviso;
     private PeriodoFaturamento periodoFaturamento = PeriodoFaturamento.SEMANA;
-    private LocalDate referenciaFaturamento = LocalDate.now();
+    private LocalDate referenciaFaturamento = Relogio.hoje();
 
     public GeeksController(Usuario usuario) {
         this.gerente = usuario != null && usuario.isGerente();
@@ -200,13 +201,13 @@ public class GeeksController {
             atualizarFaturamento();
         });
         view.getPainelFaturamento().addListenerHoje(e -> {
-            referenciaFaturamento = LocalDate.now();
+            referenciaFaturamento = Relogio.hoje();
             atualizarFaturamento();
         });
     }
 
     private void atualizarFaturamento() {
-        LocalDate hoje = LocalDate.now();
+        LocalDate hoje = Relogio.hoje();
         SerieFaturamento serie = faturamento.serie(periodoFaturamento, referenciaFaturamento);
         boolean podeAvancar = !periodoFaturamento.inicio(periodoFaturamento.deslocar(referenciaFaturamento, 1)).isAfter(hoje);
         boolean periodoAtual = periodoFaturamento.inicio(referenciaFaturamento).equals(periodoFaturamento.inicio(hoje));
@@ -227,14 +228,14 @@ public class GeeksController {
             atualizarCaixa();
         });
         p.addListenerHoje(e -> {
-            diaCaixa = LocalDate.now();
+            diaCaixa = Relogio.hoje();
             atualizarCaixa();
         });
         p.addListenerEstornar(e -> estornar(Integer.parseInt(e.getActionCommand())));
     }
 
     private void atualizarCaixa() {
-        view.getPainelCaixa().atualizar(caixa.dia(diaCaixa), diaCaixa.isBefore(LocalDate.now()));
+        view.getPainelCaixa().atualizar(caixa.dia(diaCaixa), diaCaixa.isBefore(Relogio.hoje()));
     }
 
     private void estornar(int idPagamento) {
@@ -412,7 +413,7 @@ public class GeeksController {
                         + (gerente ? " informando a saída real." : " (o gerente pode corrigir o horário de saída)."));
                 continue;
             }
-            long falta = java.time.Duration.between(LocalDateTime.now(), s.getPrevisto()).toMinutes();
+            long falta = java.time.Duration.between(Relogio.agora(), s.getPrevisto()).toMinutes();
             avisos.add(quem + (falta > 0 ? ": o tempo acaba em " + falta + " min (" + s.getPrevisto().toLocalTime().withNano(0) + ")."
                     : ": o tempo combinado acabou às " + s.getPrevisto().toLocalTime().withNano(0) + "."));
         }
@@ -567,12 +568,12 @@ public class GeeksController {
             Dialogos.info(view, "Todos os dispositivos estão em uso no momento.");
             return;
         }
-        Object[] r = Dialogos.pedirNovaSessao(view, model.getClientes(), model.getDispositivos(), ocupados::contains);
+        Dialogos.EscolhaSessao r = Dialogos.pedirNovaSessao(view, model.getClientes(), model.getDispositivos(), ocupados::contains);
         if (r == null) {
             return;
         }
         try {
-            model.iniciarSessao((Cliente) r[0], (Dispositivo) r[1], (Integer) r[2]);
+            model.iniciarSessao(r.cliente(), r.dispositivo(), r.minutos());
             atualizarSessoes();
             atualizarReservas(); // a reserva do cliente pode ter virado esta sessão
         } catch (IllegalArgumentException | IllegalStateException ex) {
@@ -593,7 +594,7 @@ public class GeeksController {
         String forma = form.getFormaPagamento();
         boolean usarCredito = form.isUsarCredito();
         LocalDateTime fimMostrado = form.getFimMostrado();
-        if (!gerente && fimMostrado.isBefore(LocalDateTime.now().minusMinutes(Regras.TOLERANCIA_CORRECAO_MINUTOS - 5))) {
+        if (!gerente && fimMostrado.isBefore(Relogio.agora().minusMinutes(Regras.TOLERANCIA_CORRECAO_MINUTOS - 5))) {
             Dialogos.info(view, "A janela de encerramento ficou aberta muito tempo e o valor mudou. "
                     + "Clique em Encerrar sessão de novo para ver o valor atualizado.");
             return;
@@ -670,19 +671,19 @@ public class GeeksController {
             Dialogos.info(view, "Cadastre um cliente antes de registrar uma reserva.");
             return;
         }
-        Object[] r = Dialogos.pedirReserva(view, model.getClientes(), model.getDispositivos(), diaSelecionado,
+        Dialogos.EscolhaReserva r = Dialogos.pedirReserva(view, model.getClientes(), model.getDispositivos(), diaSelecionado,
                 model.getFormasPagamento());
         if (r == null) {
             return;
         }
-        LocalDateTime quando = LocalDateTime.of(diaSelecionado, (LocalTime) r[2]);
+        LocalDateTime quando = LocalDateTime.of(diaSelecionado, r.hora());
         boolean ignorarAviso = false;
         while (true) {
             try {
-                model.registrarReserva((Cliente) r[0], (Dispositivo) r[1], quando, (Integer) r[3], (String) r[4], ignorarAviso);
+                model.registrarReserva(r.cliente(), r.dispositivo(), quando, r.minutos(), r.formaEntrada(), ignorarAviso);
                 atualizarReservas();
-                if (r[4] != null) {
-                    Dialogos.sucesso(view, "Reserva registrada com a entrada paga em " + r[4] + ".");
+                if (r.formaEntrada() != null) {
+                    Dialogos.sucesso(view, "Reserva registrada com a entrada paga em " + r.formaEntrada() + ".");
                 }
                 return;
             } catch (AvisoReserva aviso) {
@@ -704,7 +705,7 @@ public class GeeksController {
         if (r == null) {
             return;
         }
-        if (!r.getDataHora().isAfter(LocalDateTime.now())) {
+        if (!r.getDataHora().isAfter(Relogio.agora())) {
             // o horário já passou: o cliente não veio (não é cancelamento; a entrada paga fica com a loja)
             String msg = "O horário da reserva de " + r.getCliente().getNome() + " em " + r.getDispositivo().getNome()
                     + " (" + r.getDataHora().toLocalTime() + ") já passou. Marcar como NÃO COMPARECEU? "

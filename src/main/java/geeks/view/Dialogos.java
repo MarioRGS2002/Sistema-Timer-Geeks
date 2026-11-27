@@ -26,22 +26,30 @@ public final class Dialogos {
 
     // ---------- Formulários ----------
 
-    /** Retorna {Cliente, Dispositivo, Integer minutos (null = livre)} ou null se o usuário cancelar. */
-    public static Object[] pedirNovaSessao(Component pai, List<Cliente> clientes, List<Dispositivo> dispositivos,
+    /** Escolha da nova sessão; minutos null = tempo livre. */
+    public record EscolhaSessao(Cliente cliente, Dispositivo dispositivo, Integer minutos) {
+    }
+
+    /** Escolha da reserva; formaEntrada null = não pagou a entrada. */
+    public record EscolhaReserva(Cliente cliente, Dispositivo dispositivo, LocalTime hora, int minutos, String formaEntrada) {
+    }
+
+    /** Retorna a escolha ou null se o usuário cancelar. */
+    public static EscolhaSessao pedirNovaSessao(Component pai, List<Cliente> clientes, List<Dispositivo> dispositivos,
                                            Predicate<Dispositivo> ocupado) {
         FormNovaSessao form = new FormNovaSessao(clientes, dispositivos, ocupado);
-        return exibir(pai, "Nova sessão", form) ? new Object[]{form.getCliente(), form.getDispositivo(), form.getMinutos()} : null;
+        return exibir(pai, "Nova sessão", form) ? new EscolhaSessao(form.getCliente(), form.getDispositivo(), form.getMinutos()) : null;
     }
 
     /**
-     * Retorna {Cliente, Dispositivo, LocalTime, Integer minutos, String formaEntrada (null = não pagou)}
+     * Retorna a escolha da reserva
      * ou null se o usuário cancelar.
      */
-    public static Object[] pedirReserva(Component pai, List<Cliente> clientes, List<Dispositivo> dispositivos, LocalDate dia,
+    public static EscolhaReserva pedirReserva(Component pai, List<Cliente> clientes, List<Dispositivo> dispositivos, LocalDate dia,
                                         List<String> formas) {
         FormReserva form = new FormReserva(clientes, dispositivos, dia, formas);
         return exibir(pai, "Registrar reserva", form)
-                ? new Object[]{form.getCliente(), form.getDispositivo(), form.getHora(), form.getMinutos(), form.getFormaEntrada()}
+                ? new EscolhaReserva(form.getCliente(), form.getDispositivo(), form.getHora(), form.getMinutos(), form.getFormaEntrada())
                 : null;
     }
 

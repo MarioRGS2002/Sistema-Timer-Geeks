@@ -74,7 +74,7 @@ public class CaixaModel {
         }
         BigDecimal v = valor.setScale(2, RoundingMode.HALF_UP);
         int idFuncionario = Contexto.idFuncionario();
-        LocalDateTime agora = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
+        LocalDateTime agora = Relogio.agora().truncatedTo(ChronoUnit.SECONDS);
         Transacao.executar(c -> {
             BigDecimal[] pago = caixaDAO.travarPagamento(c, idPagamento);
             if (pago == null) {

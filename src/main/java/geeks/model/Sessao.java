@@ -91,7 +91,7 @@ public class Sessao {
     }
 
     public Duration getDuracao() {
-        return Duration.between(inicio, fim != null ? fim : LocalDateTime.now());
+        return Duration.between(inicio, fim != null ? fim : Relogio.agora());
     }
 
     /** Valor a pagar: o gravado no banco (encerrada) ou o calculado até agora (ativa). */
@@ -99,7 +99,7 @@ public class Sessao {
         if (fim != null && valorTotal != null) {
             return valorTotal;
         }
-        return calcularCobranca(fim != null ? fim : LocalDateTime.now()).getValor();
+        return calcularCobranca(fim != null ? fim : Relogio.agora()).getValor();
     }
 
     public Cobranca calcularCobranca(LocalDateTime momentoFim) {

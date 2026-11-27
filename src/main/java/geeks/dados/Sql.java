@@ -65,10 +65,21 @@ public final class Sql {
         }
     }
 
+    /** SELECT COUNT(*): quantas linhas. */
     public static long contar(Connection c, String sql, Object... params) throws SQLException {
+        return numero(c, sql, params);
+    }
+
+    /** Primeira coluna da primeira linha como número (id, soma...); 0 se não houver linha. */
+    public static long numero(Connection c, String sql, Object... params) throws SQLException {
         try (PreparedStatement ps = preparar(c, sql, params); ResultSet rs = ps.executeQuery()) {
             return rs.next() ? rs.getLong(1) : 0;
         }
+    }
+
+    /** Termo de busca para LIKE ("%termo%"), com %, _ e \ escapados (procura o texto literal). */
+    public static String like(String termo) {
+        return "%" + termo.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }
 
     public static LocalDateTime dataHora(ResultSet rs, String coluna) throws SQLException {

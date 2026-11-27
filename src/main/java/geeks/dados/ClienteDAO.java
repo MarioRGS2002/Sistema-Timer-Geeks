@@ -1,5 +1,6 @@
 package geeks.dados;
 
+import geeks.model.SituacaoAssinatura;
 import geeks.model.Cliente;
 import geeks.model.Plano;
 
@@ -18,7 +19,7 @@ public class ClienteDAO {
             + "(SELECT r.nome FROM responsavel AS r WHERE r.id_cliente = c.id_cliente "
             + "  ORDER BY r.id_responsavel LIMIT 1) AS responsavel, "
             + "EXISTS (SELECT 1 FROM assinatura_clube AS a WHERE a.id_cliente = c.id_cliente "
-            + "  AND a.situacao = 'ATIVA' AND a.data_fim >= ?) AS em_dia "
+            + "  AND a.situacao = " + SituacaoAssinatura.ATIVA.sql() + " AND a.data_fim >= ?) AS em_dia "
             + "FROM cliente AS c ";
 
     public List<Cliente> listarAtivos(Connection c, LocalDate hoje) throws SQLException {
@@ -51,13 +52,13 @@ public class ClienteDAO {
     /** Primeiro cliente ativo cujo nome contém o termo (sem diferenciar maiúsculas e acentos). */
     public Optional<Cliente> porParteDoNome(Connection c, String termo, LocalDate hoje) throws SQLException {
         return listar(c, BASE + "WHERE c.ativo = 1 AND c.nome LIKE ? ORDER BY c.nome LIMIT 1",
-                hoje, "%" + escaparLike(termo) + "%").stream().findFirst();
+                hoje, Sql.like(termo)).stream().findFirst();
     }
 
     /** Todos os clientes ativos cujo nome contém o termo (até 30), para escolher entre homônimos. */
     public List<Cliente> listarPorParteDoNome(Connection c, String termo, LocalDate hoje) throws SQLException {
         return listar(c, BASE + "WHERE c.ativo = 1 AND c.nome LIKE ? ORDER BY c.nome LIMIT 30",
-                hoje, "%" + escaparLike(termo) + "%");
+                hoje, Sql.like(termo));
     }
 
     /**
@@ -76,7 +77,7 @@ public class ClienteDAO {
             }
         }
         try (PreparedStatement ps = Sql.preparar(c, "SELECT MAX(a.data_fim) FROM assinatura_clube AS a "
-                + "WHERE a.id_cliente = ? AND a.situacao = 'ATIVA'", idCliente); ResultSet rs = ps.executeQuery()) {
+                + "WHERE a.id_cliente = ? AND a.situacao = " + SituacaoAssinatura.ATIVA.sql(), idCliente); ResultSet rs = ps.executeQuery()) {
             if (rs.next() && rs.getDate(1) != null) {
                 m.put("clubeAte", rs.getDate(1).toLocalDate());
             }
@@ -116,7 +117,7 @@ public class ClienteDAO {
     /** Atualiza o primeiro responsável do cliente ou cadastra um, se não houver. */
     public void salvarResponsavel(Connection c, int idCliente, String nome, String cpf, String telefone, String parentesco)
             throws SQLException {
-        long id = Sql.contar(c, "SELECT COALESCE(MIN(id_responsavel), 0) FROM responsavel WHERE id_cliente = ?", idCliente);
+        long id = Sql.numero(c, "SELECT COALESCE(MIN(id_responsavel), 0) FROM responsavel WHERE id_cliente = ?", idCliente);
         if (id == 0) {
             inserirResponsavel(c, idCliente, nome, cpf, telefone, parentesco);
             return;
@@ -144,9 +145,5 @@ public class ClienteDAO {
             }
         }
         return lista;
-    }
-
-    static String escaparLike(String s) {
-        return s.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 }

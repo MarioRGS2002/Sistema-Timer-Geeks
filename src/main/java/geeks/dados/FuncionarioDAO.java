@@ -120,7 +120,7 @@ public class FuncionarioDAO {
         if (existe > 0) {
             Sql.atualizar(c, "UPDATE funcionario SET nome = ?, cargo = ?, senha_hash = ?, ativo = 1 WHERE login = ?",
                     nome, cargo, senhaHash, login);
-            return (int) Sql.contar(c, "SELECT id_funcionario FROM funcionario WHERE login = ?", login);
+            return (int) Sql.numero(c, "SELECT id_funcionario FROM funcionario WHERE login = ?", login);
         }
         return Sql.inserir(c, "INSERT INTO funcionario (nome, login, senha_hash, cargo, data_admissao) "
                 + "VALUES (?, ?, ?, ?, CURDATE())", nome, login, senhaHash, cargo);

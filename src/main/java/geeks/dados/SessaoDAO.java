@@ -107,10 +107,25 @@ public class SessaoDAO {
 
     /** Hora grátis já usada pelo cliente no dia [diaInicio, diaInicio + 1), pelo início da sessão. */
     public int gratisUsadoNoDia(Connection c, int idCliente, LocalDate dia) throws SQLException {
-        return (int) Sql.contar(c, "SELECT COALESCE(SUM(ps.segundos_gratis), 0) FROM participante_sessao AS ps "
+        return (int) Sql.numero(c, "SELECT COALESCE(SUM(ps.segundos_gratis), 0) FROM participante_sessao AS ps "
                         + "INNER JOIN sessao AS s ON s.id_sessao = ps.id_sessao "
                         + "WHERE ps.id_cliente = ? AND s.horario_inicio >= ? AND s.horario_inicio < ?",
                 idCliente, dia.atStartOfDay(), dia.plusDays(1).atStartOfDay());
+    }
+
+    /** Fim previsto da sessão FECHADA em andamento no equipamento (vazio se não houver). */
+    public java.util.Optional<LocalDateTime> fechadaAte(Connection c, int idEquipamento) throws SQLException {
+        try (PreparedStatement ps = Sql.preparar(c, "SELECT s.horario_previsto FROM sessao AS s WHERE s.id_equipamento = ? "
+                + "AND s.horario_fim IS NULL AND s.tipo_tempo = 'FECHADO'", idEquipamento);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? java.util.Optional.ofNullable(Sql.dataHora(rs, "horario_previsto")) : java.util.Optional.empty();
+        }
+    }
+
+    /** Há sessão ABERTA (sem hora para acabar) em andamento no equipamento? */
+    public boolean abertaEmAndamento(Connection c, int idEquipamento) throws SQLException {
+        return Sql.contar(c, "SELECT COUNT(*) FROM sessao WHERE id_equipamento = ? AND horario_fim IS NULL "
+                + "AND tipo_tempo = 'ABERTO'", idEquipamento) > 0;
     }
 
     /** Ids dos equipamentos com sessão em andamento. */
@@ -192,7 +207,7 @@ public class SessaoDAO {
         if (t.isEmpty()) {
             return listar(c, BASE + "WHERE s.horario_fim >= ? ORDER BY s.horario_fim DESC", desde);
         }
-        String like = "%" + ClienteDAO.escaparLike(t) + "%";
+        String like = Sql.like(t);
         return listar(c, BASE + "WHERE s.horario_fim >= ? "
                 + "AND (c.nome LIKE ? OR e.identificador LIKE ? OR t.nome LIKE ?) "
                 + "ORDER BY s.horario_fim DESC", desde, like, like, like);
