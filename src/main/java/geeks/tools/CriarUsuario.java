@@ -4,7 +4,7 @@ import geeks.dados.Banco;
 import geeks.dados.ConfigBanco;
 import geeks.dados.FuncionarioDAO;
 import geeks.dados.Transacao;
-import geeks.model.LoginModel;
+import geeks.model.Senhas;
 
 import java.io.BufferedReader;
 import java.io.Console;
@@ -48,7 +48,7 @@ public final class CriarUsuario {
             if (senha.length < 8) {
                 throw new IllegalArgumentException("A senha precisa ter pelo menos 8 caracteres.");
             }
-            String hash = LoginModel.gerarHash(senha);
+            String hash = Senhas.gerarHash(senha);
             ConfigBanco config = ConfigBanco.carregar();
             Banco.iniciar(config);
             String l = login;

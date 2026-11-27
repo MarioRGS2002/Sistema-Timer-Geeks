@@ -81,9 +81,11 @@ public class GeeksController {
         }
         view.addListenerSair(e -> sair());
         view.getPainelSessoes().setMostrarFaturamento(gerente);
+        view.getPainelClube().setPodeCancelar(gerente);
 
         // A cada 30 segundos: tempo e valor das sessões ativas e os avisos (tempo acabando, reserva chegando)
         timer = new Timer(30_000, e -> {
+            model.recarregarDispositivosSePreciso();
             atualizarSessoes();
             verificarAvisos();
         });
@@ -680,7 +682,11 @@ public class GeeksController {
         String msg = "Cancelar a reserva de " + r.getCliente().getNome() + " em " + r.getDispositivo().getNome()
                 + " às " + r.getDataHora().toLocalTime() + "?";
         if (Dialogos.confirmar(view, "Cancelar reserva", msg, "Cancelar reserva", true)) {
-            model.cancelarReserva(r);
+            try {
+                model.cancelarReserva(r);
+            } catch (IllegalStateException ex) {
+                Dialogos.erro(view, ex.getMessage());
+            }
             atualizarReservas();
         }
     }
@@ -759,6 +765,10 @@ public class GeeksController {
 
     private void cancelarAssinatura() {
         if (clienteDoClube == null || clienteDoClube.getPlano() == Plano.NENHUM) {
+            return;
+        }
+        if (!gerente) {
+            Dialogos.info(view, "Só o gerente pode cancelar a assinatura do Clube.");
             return;
         }
         if (Dialogos.confirmar(view, "Cancelar assinatura", "Cancelar a assinatura de " + clienteDoClube.getNome() + "?",

@@ -56,7 +56,10 @@ public final class Banco {
         migrar(config);
         HikariDataSource ds = criarPool(config);
         try (Connection c = ds.getConnection()) {
-            c.isValid(3);
+            if (!c.isValid(3)) {
+                ds.close();
+                throw new ErroBanco("O banco de dados não respondeu ao teste de conexão. Verifique se o MySQL está ligado.");
+            }
         } catch (SQLException e) {
             ds.close();
             throw ErroBanco.de(e);

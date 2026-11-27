@@ -34,9 +34,18 @@ public class EquipamentoDAO {
 
     /** Equipamentos que podem ser usados (status diferente de INDISPONIVEL). */
     public List<Dispositivo> listarUtilizaveis(Connection c) throws SQLException {
+        return dispositivos(c, "WHERE e.status <> 'INDISPONIVEL' ");
+    }
+
+    /** Todos os equipamentos, inclusive em manutenção (para mostrar reservas e histórico deles). */
+    public List<Dispositivo> listarTodosDispositivos(Connection c) throws SQLException {
+        return dispositivos(c, "");
+    }
+
+    private List<Dispositivo> dispositivos(Connection c, String filtro) throws SQLException {
         String sql = "SELECT e.id_equipamento, e.identificador, t.nome AS tipo "
                 + "FROM equipamento AS e INNER JOIN tipo_equipamento AS t ON t.id_tipo = e.id_tipo "
-                + "WHERE e.status <> 'INDISPONIVEL' ORDER BY e.id_equipamento";
+                + filtro + "ORDER BY e.id_equipamento";
         List<Dispositivo> lista = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(sql); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {

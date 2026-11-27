@@ -206,7 +206,16 @@ public class PainelClube extends PainelPagina {
         // assinante em dia pode renovar antes de vencer: o novo mês começa no fim do atual
         btAssinar.setText(assinante ? "Renovar (+1 mês)" : "Assinar");
         btAssinar.setEnabled(c != null);
-        btCancelar.setEnabled(assinante);
+        btCancelar.setEnabled(assinante && podeCancelar);
+    }
+
+    private boolean podeCancelar = true;
+
+    /** Cancelar a assinatura é só do gerente: para o atendente o botão fica desabilitado. */
+    public void setPodeCancelar(boolean pode) {
+        podeCancelar = pode;
+        btCancelar.setToolTipText(pode ? null : "Só o gerente pode cancelar a assinatura.");
+        btCancelar.setEnabled(btCancelar.isEnabled() && pode);
     }
 
     private void refrescar() {

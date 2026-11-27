@@ -188,7 +188,7 @@ class SessaoECobrancaBancoTest {
         assertTrue(model.dispositivoOcupado(d));
         assertThrows(IllegalStateException.class, () -> model.iniciarSessao(cliente, model.getDispositivos().get(1)),
                 "cliente não pode estar em duas sessões ativas");
-        assertNull(model.encerrarSessao(s.getId()));
+        model.encerrarSessao(s.getId(), Regras.FORMA_PAGAMENTO_PADRAO, false);
         assertEquals(0, model.getSessoesAtivas().size());
         assertEquals(1, model.filtrarHistorico(PeriodoHistorico.SEMANA, "").size());
         // aberta e encerrada no mesmo instante (engano): 0 s usados, nada cobrado, nenhum pagamento

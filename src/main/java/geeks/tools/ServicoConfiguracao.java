@@ -6,7 +6,7 @@ import geeks.dados.FuncionarioDAO;
 import geeks.dados.Sql;
 import geeks.dados.Transacao;
 import geeks.model.FuncionariosModel;
-import geeks.model.LoginModel;
+import geeks.model.Senhas;
 
 import java.io.IOException;
 import java.net.URISyntaxException;
@@ -156,7 +156,7 @@ public class ServicoConfiguracao {
             String n = nome == null ? "" : nome.trim();
             FuncionariosModel.validar(l, n, "GERENTE");
             FuncionariosModel.validarSenha(senha, confirmacao);
-            String hash = LoginModel.gerarHash(senha);
+            String hash = Senhas.gerarHash(senha);
             Transacao.executar(c -> new FuncionarioDAO().criarOuAtualizar(c, l, n, "GERENTE", hash));
         } finally {
             if (senha != null) {

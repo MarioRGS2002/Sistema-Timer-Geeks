@@ -34,6 +34,7 @@ import java.util.stream.Collectors;
  * Erros de banco: ErroBanco (mensagem clara, mostrada pelo tratador global do MainGeeks).
  */
 public class GeeksModel {
+    private static final java.util.logging.Logger LOG = java.util.logging.Logger.getLogger(GeeksModel.class.getName());
     private final ClienteDAO clienteDAO = new ClienteDAO();
     private final EquipamentoDAO equipamentoDAO = new EquipamentoDAO();
     private final SessaoDAO sessaoDAO = new SessaoDAO();
@@ -44,16 +45,12 @@ public class GeeksModel {
 
     /** Equipamentos carregados uma vez (mesmas instâncias em toda a tela). */
     private final List<Dispositivo> dispositivos;
+    /** Todos os equipamentos por id, inclusive em manutenção (reservas e histórico deles continuam visíveis). */
     private final Map<Integer, Dispositivo> dispositivoPorId = new HashMap<>();
 
     public GeeksModel() {
-        this.dispositivos = Transacao.consultar(c -> {
-            equipamentoDAO.carregarTiposEPlano(c);
-            return equipamentoDAO.listarUtilizaveis(c);
-        });
-        for (Dispositivo d : dispositivos) {
-            dispositivoPorId.put(d.getIdEquipamento(), d);
-        }
+        this.dispositivos = new ArrayList<>();
+        recarregarDispositivos();
     }
 
     // ---------- Clientes ----------
@@ -274,6 +271,7 @@ public class GeeksModel {
         int idFuncionario = Contexto.idFuncionario();
         LocalDate hoje = LocalDate.now();
         if (plano == Plano.NENHUM) {
+            Contexto.exigirGerente(); // cancelar o Clube é decisão do gerente (o estorno, se houver, é pelo Caixa)
             Transacao.executar(c -> assinaturaDAO.cancelar(c, cliente.getIdCliente()));
             cliente.setPlano(Plano.NENHUM);
             return;
@@ -410,16 +408,18 @@ public class GeeksModel {
 
     /** Relê a lista de equipamentos (depois de cadastrar ou mudar manutenção na tela Loja). */
     public void recarregarDispositivos() {
-        List<Dispositivo> novos = Transacao.consultar(c -> {
+        List<List<Dispositivo>> novos = Transacao.consultar(c -> {
             equipamentoDAO.carregarTiposEPlano(c);
-            return equipamentoDAO.listarUtilizaveis(c);
+            return List.of(equipamentoDAO.listarUtilizaveis(c), equipamentoDAO.listarTodosDispositivos(c));
         });
         synchronized (dispositivos) {
             dispositivos.clear();
             dispositivoPorId.clear();
-            for (Dispositivo d : novos) {
-                dispositivos.add(d);
+            for (Dispositivo d : novos.get(1)) {
                 dispositivoPorId.put(d.getIdEquipamento(), d);
+            }
+            for (Dispositivo d : novos.get(0)) {
+                dispositivos.add(dispositivoPorId.get(d.getIdEquipamento())); // mesma instância nas duas listas
             }
         }
     }
@@ -427,17 +427,6 @@ public class GeeksModel {
     private static String sugestao(List<String> livres) {
         return livres.isEmpty() ? " Não há outro equipamento do mesmo tipo livre."
                 : " Livres do mesmo tipo: " + String.join(", ", livres) + ".";
-    }
-
-    /**
-     * Encerra a sessão numa única transação: trava a sessão, grava fim e valor, a hora grátis
-     * do Clube usada, os pagamentos (grátis = valor 0 sem forma) e o crédito do tempo pago
-     * e não usado. Em qualquer falha, nada fica gravado (rollback). O equipamento volta a
-     * DISPONIVEL na mesma transação.
-     */
-    public Sessao encerrarSessao(String id) {
-        encerrarSessao(id, Regras.FORMA_PAGAMENTO_PADRAO, false);
-        return null;
     }
 
     /**
@@ -629,12 +618,12 @@ public class GeeksModel {
             Map<Integer, List<String>> jogadores = sessaoDAO.jogadoresAtivos(c);
             List<Sessao> lista = new ArrayList<>();
             for (SessaoDAO.Linha l : linhas) {
-                Cliente cl = clientes.get(l.idCliente);
+                Cliente cl = cliente(c, clientes, l.idCliente, hoje);
                 int gratis = 0;
                 if (cl != null && cl.getPlano() == Plano.CLUBE && assinaturaDAO.emDia(c, l.idCliente, l.inicio.toLocalDate())) {
                     gratis = Math.max(0, Cobranca.SEGUNDOS_HORA - sessaoDAO.gratisUsadoNoDia(c, l.idCliente, l.inicio.toLocalDate()));
                 }
-                Sessao s = montar(l, cl, gratis);
+                Sessao s = montar(c, clientes, l, gratis);
                 s.definirJogadores(jogadores.get(l.idSessao), l.maxParticipantes);
                 lista.add(s);
             }
@@ -675,8 +664,8 @@ public class GeeksModel {
             Map<Integer, Cliente> clientes = clientesPorId(c, hoje);
             List<Reserva> lista = new ArrayList<>();
             for (ReservaDAO.Linha l : reservaDAO.ativasNoPeriodo(c, agora, agora.plusMinutes(minutos))) {
-                Dispositivo d = dispositivoPorId.get(l.idEquipamento);
-                Cliente cl = clientes.get(l.idCliente);
+                Dispositivo d = dispositivo(l.idEquipamento);
+                Cliente cl = cliente(c, clientes, l.idCliente, hoje);
                 if (d != null && cl != null) {
                     lista.add(new Reserva(l.idReserva, cl, d, l.inicio, l.fim));
                 }
@@ -701,7 +690,7 @@ public class GeeksModel {
             Map<Integer, Cliente> clientes = clientesPorId(c, hoje);
             List<Sessao> lista = new ArrayList<>();
             for (SessaoDAO.Linha l : sessaoDAO.historico(c, inicio.atStartOfDay(), texto)) {
-                lista.add(montar(l, clientes.get(l.idCliente), 0));
+                lista.add(montar(c, clientes, l, 0));
             }
             return lista;
         });
@@ -782,7 +771,12 @@ public class GeeksModel {
 
     /** Cancelar = status 'CANCELADA' (a reserva não é apagada, fica no histórico). */
     public void cancelarReserva(Reserva reserva) {
-        Transacao.executar(c -> reservaDAO.cancelar(c, reserva.getIdReserva()));
+        Transacao.executar(c -> {
+            if (reservaDAO.cancelar(c, reserva.getIdReserva()) != 1) {
+                throw new IllegalStateException("Essa reserva não está mais ativa (já foi usada, cancelada ou marcada).");
+            }
+            return null;
+        });
     }
 
     private void verificarConflito(Connection c, Dispositivo d, int idIgnorar, LocalDateTime ini, LocalDateTime fim,
@@ -810,8 +804,8 @@ public class GeeksModel {
             Map<Integer, Cliente> clientes = clientesPorId(c, hoje);
             List<Reserva> lista = new ArrayList<>();
             for (ReservaDAO.Linha l : reservaDAO.ativasNoPeriodo(c, dia.atStartOfDay(), dia.plusDays(1).atStartOfDay())) {
-                Dispositivo d = dispositivoPorId.get(l.idEquipamento);
-                Cliente cl = clientes.get(l.idCliente);
+                Dispositivo d = dispositivo(l.idEquipamento);
+                Cliente cl = cliente(c, clientes, l.idCliente, hoje);
                 if (d != null && cl != null) {
                     lista.add(new Reserva(l.idReserva, cl, d, l.inicio, l.fim));
                 }
@@ -852,12 +846,55 @@ public class GeeksModel {
         return m;
     }
 
-    private Sessao montar(SessaoDAO.Linha l, Cliente cl, int gratisDisponivel) {
-        Cliente cliente = cl != null ? cl
-                : new Cliente(l.idCliente, "Cliente #" + l.idCliente, LocalDate.now().minusYears(18), "", "", "");
-        Dispositivo d = dispositivoPorId.get(l.idEquipamento);
+    /**
+     * Cliente do mapa de ativos; se não estiver lá (cliente desativado ou anonimizado), busca pelo id.
+     * Guarda no mapa para não repetir a consulta. null = o id não existe no banco.
+     */
+    private Cliente cliente(Connection c, Map<Integer, Cliente> clientes, int idCliente, LocalDate hoje) throws SQLException {
+        Cliente cl = clientes.get(idCliente);
+        if (cl == null) {
+            cl = clienteDAO.porId(c, idCliente, hoje).orElse(null);
+            if (cl != null) {
+                clientes.put(idCliente, cl);
+            }
+        }
+        return cl;
+    }
+
+    /**
+     * Equipamento pelo id (inclusive em manutenção). null = cadastrado em outro computador depois que
+     * a lista foi lida: o Timer relê a lista (recarregarDispositivosSePreciso).
+     */
+    private Dispositivo dispositivo(int idEquipamento) {
+        Dispositivo d = dispositivoPorId.get(idEquipamento);
         if (d == null) {
-            d = new Dispositivo(l.idEquipamento, "Equipamento #" + l.idEquipamento, TipoDispositivo.PC);
+            faltouDispositivo = true;
+        }
+        return d;
+    }
+
+    private volatile boolean faltouDispositivo;
+
+    /** Relê os equipamentos se alguma consulta encontrou um id desconhecido (cadastro feito em outro PC). */
+    public void recarregarDispositivosSePreciso() {
+        if (faltouDispositivo) {
+            faltouDispositivo = false;
+            recarregarDispositivos();
+        }
+    }
+
+    private Sessao montar(Connection c, Map<Integer, Cliente> clientes, SessaoDAO.Linha l, int gratisDisponivel)
+            throws SQLException {
+        Cliente cliente = cliente(c, clientes, l.idCliente, LocalDate.now());
+        if (cliente == null) {
+            // não deveria acontecer (há FK): mostra claramente em vez de inventar dados
+            LOG.warning(() -> "Sessão " + l.idSessao + " com cliente inexistente: " + l.idCliente);
+            cliente = new Cliente(l.idCliente, "(cadastro não encontrado)", null, "", "", "");
+        }
+        Dispositivo d = dispositivo(l.idEquipamento);
+        if (d == null) {
+            LOG.warning(() -> "Sessão " + l.idSessao + " com equipamento inexistente: " + l.idEquipamento);
+            d = new Dispositivo(l.idEquipamento, "(equipamento não encontrado)", TipoDispositivo.PC);
         }
         return new Sessao(l.idSessao, cliente, d, l.inicio, l.previsto, l.fim, TipoTempo.valueOf(l.tipoTempo),
                 l.valorHora, gratisDisponivel, l.valorTotal, l.entradaPaga);

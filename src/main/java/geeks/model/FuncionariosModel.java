@@ -42,7 +42,7 @@ public class FuncionariosModel {
             String n = nome == null ? "" : nome.trim();
             validar(l, n, perfil == null ? "" : perfil.name());
             validarSenha(senha, confirmacao);
-            String hash = LoginModel.gerarHash(senha);
+            String hash = Senhas.gerarHash(senha);
             return Transacao.executar(c -> {
                 exigirGerenteAtivo(c);
                 if (dao.existeLogin(c, l)) {
@@ -61,7 +61,7 @@ public class FuncionariosModel {
         Contexto.exigirGerente();
         try {
             validarSenha(senha, confirmacao);
-            String hash = LoginModel.gerarHash(senha);
+            String hash = Senhas.gerarHash(senha);
             Transacao.executar(c -> {
                 exigirGerenteAtivo(c);
                 dao.travar(c, idFuncionario).orElseThrow(() -> new IllegalArgumentException("Funcionário não encontrado."));

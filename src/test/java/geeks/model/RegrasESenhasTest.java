@@ -1,0 +1,57 @@
+package geeks.model;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Sem banco: leitura das propriedades de Regras (B8) e hash das senhas (B1/B2). */
+class RegrasESenhasTest {
+    private static final String CHAVE = "geeks.teste.regra";
+
+    @AfterEach
+    void limpar() {
+        System.clearProperty(CHAVE);
+    }
+
+    @Test
+    void inteiroValidoInvalidoEForaDaFaixa() {
+        assertEquals(60, Regras.inteiro(CHAVE, 60, 0, 100));
+        System.setProperty(CHAVE, "45");
+        assertEquals(45, Regras.inteiro(CHAVE, 60, 0, 100));
+        System.setProperty(CHAVE, "abc");
+        assertEquals(60, Regras.inteiro(CHAVE, 60, 0, 100));
+        System.setProperty(CHAVE, "-5");
+        assertEquals(60, Regras.inteiro(CHAVE, 60, 0, 100));
+        System.setProperty(CHAVE, "101");
+        assertEquals(60, Regras.inteiro(CHAVE, 60, 0, 100));
+    }
+
+    @Test
+    void decimalInvalidoNaoDerrubaOSistema() {
+        System.setProperty(CHAVE, "abc");
+        assertEquals(new BigDecimal("50.00"), Regras.decimal(CHAVE, "50.00", "0.00", "100.00"));
+        System.setProperty(CHAVE, "500");
+        assertEquals(new BigDecimal("50.00"), Regras.decimal(CHAVE, "50.00", "0.00", "100.00"));
+        System.setProperty(CHAVE, "30,5");
+        assertEquals(new BigDecimal("30.50"), Regras.decimal(CHAVE, "50.00", "0.00", "100.00"));
+    }
+
+    @Test
+    void hashFalsoTemOMesmoCustoDosHashesReais() {
+        assertEquals(Senhas.CUSTO, Senhas.custoDe(Senhas.HASH_FALSO));
+        assertEquals(Senhas.CUSTO, Senhas.custoDe(Senhas.gerarHash("abc12345".toCharArray())));
+    }
+
+    @Test
+    void confereSenha() {
+        String h = Senhas.gerarHash("abc12345".toCharArray());
+        assertTrue(Senhas.confere("abc12345".toCharArray(), h));
+        assertFalse(Senhas.confere("errada".toCharArray(), h));
+        assertFalse(Senhas.confere("abc12345".toCharArray(), "hash-invalido"));
+    }
+}
