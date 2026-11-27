@@ -85,7 +85,6 @@ public class GeeksController {
 
         // A cada 30 segundos: tempo e valor das sessões ativas e os avisos (tempo acabando, reserva chegando)
         timer = new Timer(30_000, e -> {
-            model.recarregarDispositivosSePreciso();
             atualizarSessoes();
             verificarAvisos();
         });
@@ -150,7 +149,8 @@ public class GeeksController {
 
     private void ligarHistorico() {
         view.getPainelHistorico().addListenerFiltro(e -> atualizarHistorico());
-        view.getPainelHistorico().addListenerBusca(new AoDigitar(this::atualizarHistorico));
+        atrasoBusca.setRepeats(false);
+        view.getPainelHistorico().addListenerBusca(new AoDigitar(atrasoBusca::restart));
         view.getPainelHistorico().addListenerDadosUsuario(e -> {
             mostrarFicha(Integer.parseInt(e.getActionCommand()));
         });
@@ -385,12 +385,25 @@ public class GeeksController {
      * Avisos: sessão de tempo fechado acabando (ou acabada) e reserva começando em poucos minutos.
      * Um aviso por sessão (marcado no banco, vale para todos os computadores) e por reserva.
      */
+    private record Avisos(List<Sessao> sessoes, List<Reserva> reservas) {
+    }
+
+    private final Fundo.Unica<Avisos> fundoAvisos = new Fundo.Unica<>();
+
     private void verificarAvisos() {
         if (mostrandoAviso || !view.isDisplayable()) {
             return;
         }
+        fundoAvisos.pedir(() -> new Avisos(model.sessoesParaAvisar(Regras.ALERTA_RESERVA_MINUTOS),
+                model.reservasChegando(Regras.ALERTA_RESERVA_MINUTOS)), this::mostrarAvisos);
+    }
+
+    private void mostrarAvisos(Avisos a) {
+        if (mostrandoAviso || !view.isDisplayable()) {
+            return;
+        }
         List<String> avisos = new java.util.ArrayList<>();
-        for (Sessao s : model.sessoesParaAvisar(Regras.ALERTA_RESERVA_MINUTOS)) {
+        for (Sessao s : a.sessoes()) {
             String quem = s.getCliente().getNome() + " em " + s.getDispositivo().getNome();
             if (s.getPrevisto() == null) {
                 avisos.add(quem + ": tempo livre aberto há " + Formatador.duracao(s.getDuracao())
@@ -402,7 +415,7 @@ public class GeeksController {
             avisos.add(quem + (falta > 0 ? ": o tempo acaba em " + falta + " min (" + s.getPrevisto().toLocalTime().withNano(0) + ")."
                     : ": o tempo combinado acabou às " + s.getPrevisto().toLocalTime().withNano(0) + "."));
         }
-        for (Reserva r : model.reservasChegando(Regras.ALERTA_RESERVA_MINUTOS)) {
+        for (Reserva r : a.reservas()) {
             if (reservasAvisadas.add(r.getIdReserva())) {
                 avisos.add("Reserva de " + r.getCliente().getNome() + " em " + r.getDispositivo().getNome()
                         + " às " + r.getDataHora().toLocalTime() + ".");
@@ -497,21 +510,46 @@ public class GeeksController {
         }
     }
 
+    // As atualizações das listas consultam o banco na thread de fundo (Fundo) e só mexem na tela na EDT.
+    private record Resumo(List<Sessao> ativas, BigDecimal faturamentoHoje) {
+    }
+
+    private record Agenda(YearMonth mes, LocalDate dia, java.util.Set<LocalDate> dias, List<Reserva> reservas) {
+    }
+
+    private final Fundo.Atualizacao<Resumo> fundoSessoes = new Fundo.Atualizacao<>();
+    private final Fundo.Atualizacao<Agenda> fundoReservas = new Fundo.Atualizacao<>();
+    private final Fundo.Atualizacao<List<Sessao>> fundoHistorico = new Fundo.Atualizacao<>();
+
+    /** Busca do histórico espera o atendente parar de digitar (300 ms) antes de consultar. */
+    private final Timer atrasoBusca = new Timer(300, e -> atualizarHistorico());
+
     private void atualizarSessoes() {
-        List<Sessao> ativas = model.getSessoesAtivas();
-        view.getPainelSessoes().atualizarSessoes(ativas);
-        // o total recebido no dia é informação do gerente (o atendente não vê)
-        view.getPainelSessoes().atualizarResumo(ativas.size(), gerente ? model.getFaturamentoHoje() : BigDecimal.ZERO);
+        fundoSessoes.pedir(() -> {
+            model.recarregarDispositivosSePreciso();
+            List<Sessao> ativas = model.getSessoesAtivas();
+            // o total recebido no dia é informação do gerente (o atendente não vê)
+            return new Resumo(ativas, gerente ? model.getFaturamentoHoje() : BigDecimal.ZERO);
+        }, r -> {
+            view.getPainelSessoes().atualizarSessoes(r.ativas());
+            view.getPainelSessoes().atualizarResumo(r.ativas().size(), r.faturamentoHoje());
+        });
     }
 
     private void atualizarReservas() {
-        view.getPainelReservas().atualizarCalendario(mesAtual, diaSelecionado, model.getDiasComReserva(mesAtual));
-        view.getPainelReservas().atualizarReservasDoDia(diaSelecionado, model.getReservasDoDia(diaSelecionado));
+        YearMonth mes = mesAtual;
+        LocalDate dia = diaSelecionado;
+        fundoReservas.pedir(() -> new Agenda(mes, dia, model.getDiasComReserva(mes), model.getReservasDoDia(dia)), a -> {
+            view.getPainelReservas().atualizarCalendario(a.mes(), a.dia(), a.dias());
+            view.getPainelReservas().atualizarReservasDoDia(a.dia(), a.reservas());
+        });
     }
 
     private void atualizarHistorico() {
-        view.getPainelHistorico().atualizarHistorico(model.filtrarHistorico(
-                view.getPainelHistorico().getPeriodoSelecionado(), view.getPainelHistorico().getTextoBusca()));
+        var periodo = view.getPainelHistorico().getPeriodoSelecionado();
+        String texto = view.getPainelHistorico().getTextoBusca();
+        fundoHistorico.pedir(() -> model.filtrarHistorico(periodo, texto),
+                lista -> view.getPainelHistorico().atualizarHistorico(lista));
     }
 
     // ---------- Sessões ----------
@@ -522,12 +560,13 @@ public class GeeksController {
             view.mostrarTela(JanelaPrincipal.CADASTROS);
             return;
         }
-        List<Dispositivo> livres = model.getDispositivosLivres();
-        if (livres.isEmpty()) {
+        // uma consulta só: quem está ocupado vale para o aviso e para os cartões do seletor
+        java.util.Set<Dispositivo> ocupados = model.getDispositivosOcupados();
+        if (model.getDispositivos().stream().allMatch(ocupados::contains)) {
             Dialogos.info(view, "Todos os dispositivos estão em uso no momento.");
             return;
         }
-        Object[] r = Dialogos.pedirNovaSessao(view, model.getClientes(), model.getDispositivos(), model::dispositivoOcupado);
+        Object[] r = Dialogos.pedirNovaSessao(view, model.getClientes(), model.getDispositivos(), ocupados::contains);
         if (r == null) {
             return;
         }

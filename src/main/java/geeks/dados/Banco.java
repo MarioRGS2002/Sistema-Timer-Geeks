@@ -47,6 +47,10 @@ public final class Banco {
         hc.setMaximumPoolSize(config.getPoolMaximo());
         hc.setPoolName("geeks-app");
         hc.setConnectionTimeout(8_000);
+        // Consulta presa (rede caiu, servidor travado) não espera para sempre. Maior que o
+        // innodb_lock_wait_timeout padrão (50 s), para não cortar uma espera normal de trava.
+        hc.addDataSourceProperty("connectTimeout", "8000");
+        hc.addDataSourceProperty("socketTimeout", "60000");
         hc.setAutoCommit(true);
         return new HikariDataSource(hc);
     }

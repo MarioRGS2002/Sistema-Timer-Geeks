@@ -112,6 +112,33 @@ public class SessaoDAO {
                 idCliente, dia.atStartOfDay(), dia.plusDays(1).atStartOfDay());
     }
 
+    /** Ids dos equipamentos com sessão em andamento. */
+    public java.util.Set<Integer> equipamentosEmUso(Connection c) throws SQLException {
+        java.util.Set<Integer> s = new java.util.HashSet<>();
+        try (PreparedStatement ps = c.prepareStatement("SELECT id_equipamento FROM sessao WHERE horario_fim IS NULL");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                s.add(rs.getInt(1));
+            }
+        }
+        return s;
+    }
+
+    /** Hora grátis já usada no dia por cliente (uma consulta para todos): id_cliente -> segundos. */
+    public java.util.Map<Integer, Integer> gratisUsadoNoDiaPorCliente(Connection c, LocalDate dia) throws SQLException {
+        java.util.Map<Integer, Integer> m = new java.util.HashMap<>();
+        try (PreparedStatement ps = Sql.preparar(c, "SELECT ps.id_cliente, COALESCE(SUM(ps.segundos_gratis), 0) "
+                        + "FROM participante_sessao AS ps INNER JOIN sessao AS s ON s.id_sessao = ps.id_sessao "
+                        + "WHERE s.horario_inicio >= ? AND s.horario_inicio < ? GROUP BY ps.id_cliente",
+                dia.atStartOfDay(), dia.plusDays(1).atStartOfDay());
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                m.put(rs.getInt(1), rs.getInt(2));
+            }
+        }
+        return m;
+    }
+
     public void encerrar(Connection c, int idSessao, LocalDateTime fim, BigDecimal valorTotal) throws SQLException {
         int n = Sql.atualizar(c, "UPDATE sessao SET horario_fim = ?, status_sessao = 'ENCERRADA', valor_total_devido = ? "
                 + "WHERE id_sessao = ? AND horario_fim IS NULL", fim, valorTotal, idSessao);

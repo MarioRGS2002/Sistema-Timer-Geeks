@@ -43,13 +43,15 @@ public class GeeksModel {
     private final PagamentoDAO pagamentoDAO = new PagamentoDAO();
     private final CreditoDAO creditoDAO = new CreditoDAO();
 
-    /** Equipamentos carregados uma vez (mesmas instâncias em toda a tela). */
-    private final List<Dispositivo> dispositivos;
+    /**
+     * Equipamentos utilizáveis. Listas imutáveis trocadas inteiras ao recarregar: a tela (EDT) e a
+     * thread de fundo podem ler ao mesmo tempo sem ver a lista pela metade.
+     */
+    private volatile List<Dispositivo> dispositivos = List.of();
     /** Todos os equipamentos por id, inclusive em manutenção (reservas e histórico deles continuam visíveis). */
-    private final Map<Integer, Dispositivo> dispositivoPorId = new HashMap<>();
+    private volatile Map<Integer, Dispositivo> dispositivoPorId = Map.of();
 
     public GeeksModel() {
-        this.dispositivos = new ArrayList<>();
         recarregarDispositivos();
     }
 
@@ -412,16 +414,16 @@ public class GeeksModel {
             equipamentoDAO.carregarTiposEPlano(c);
             return List.of(equipamentoDAO.listarUtilizaveis(c), equipamentoDAO.listarTodosDispositivos(c));
         });
-        synchronized (dispositivos) {
-            dispositivos.clear();
-            dispositivoPorId.clear();
-            for (Dispositivo d : novos.get(1)) {
-                dispositivoPorId.put(d.getIdEquipamento(), d);
-            }
-            for (Dispositivo d : novos.get(0)) {
-                dispositivos.add(dispositivoPorId.get(d.getIdEquipamento())); // mesma instância nas duas listas
-            }
+        Map<Integer, Dispositivo> porId = new HashMap<>();
+        for (Dispositivo d : novos.get(1)) {
+            porId.put(d.getIdEquipamento(), d);
         }
+        List<Dispositivo> uteis = new ArrayList<>();
+        for (Dispositivo d : novos.get(0)) {
+            uteis.add(porId.get(d.getIdEquipamento())); // mesma instância nas duas listas
+        }
+        dispositivoPorId = Map.copyOf(porId);
+        dispositivos = List.copyOf(uteis);
     }
 
     private static String sugestao(List<String> livres) {
@@ -601,12 +603,25 @@ public class GeeksModel {
         return new PreviaEncerramento(cob, saldo, entrada, fim);
     }
 
+    /** Equipamentos com sessão em andamento (uma consulta leve, sem montar as sessões). */
+    public Set<Dispositivo> getDispositivosOcupados() {
+        Set<Integer> ids = Transacao.consultar(sessaoDAO::equipamentosEmUso);
+        Set<Dispositivo> s = new java.util.HashSet<>();
+        for (Integer id : ids) {
+            Dispositivo d = dispositivoPorId.get(id);
+            if (d != null) {
+                s.add(d);
+            }
+        }
+        return s;
+    }
+
     public boolean dispositivoOcupado(Dispositivo dispositivo) {
-        return getSessoesAtivas().stream().anyMatch(s -> s.getDispositivo().equals(dispositivo));
+        return getDispositivosOcupados().contains(dispositivo);
     }
 
     public List<Dispositivo> getDispositivosLivres() {
-        Set<Dispositivo> ocupados = getSessoesAtivas().stream().map(Sessao::getDispositivo).collect(Collectors.toSet());
+        Set<Dispositivo> ocupados = getDispositivosOcupados();
         return dispositivos.stream().filter(d -> !ocupados.contains(d)).collect(Collectors.toList());
     }
 
@@ -616,12 +631,20 @@ public class GeeksModel {
             List<SessaoDAO.Linha> linhas = sessaoDAO.ativas(c);
             Map<Integer, Cliente> clientes = clientesPorId(c, hoje);
             Map<Integer, List<String>> jogadores = sessaoDAO.jogadoresAtivos(c);
+            // hora grátis: duas consultas por dia de início (normalmente só hoje), não por sessão
+            Map<LocalDate, Set<Integer>> emDia = new HashMap<>();
+            Map<LocalDate, Map<Integer, Integer>> usado = new HashMap<>();
             List<Sessao> lista = new ArrayList<>();
             for (SessaoDAO.Linha l : linhas) {
                 Cliente cl = cliente(c, clientes, l.idCliente, hoje);
+                LocalDate dia = l.inicio.toLocalDate();
+                if (!emDia.containsKey(dia)) {
+                    emDia.put(dia, assinaturaDAO.emDiaEm(c, dia));
+                    usado.put(dia, sessaoDAO.gratisUsadoNoDiaPorCliente(c, dia));
+                }
                 int gratis = 0;
-                if (cl != null && cl.getPlano() == Plano.CLUBE && assinaturaDAO.emDia(c, l.idCliente, l.inicio.toLocalDate())) {
-                    gratis = Math.max(0, Cobranca.SEGUNDOS_HORA - sessaoDAO.gratisUsadoNoDia(c, l.idCliente, l.inicio.toLocalDate()));
+                if (cl != null && emDia.get(dia).contains(l.idCliente)) {
+                    gratis = Math.max(0, Cobranca.SEGUNDOS_HORA - usado.get(dia).getOrDefault(l.idCliente, 0));
                 }
                 Sessao s = montar(c, clientes, l, gratis);
                 s.definirJogadores(jogadores.get(l.idSessao), l.maxParticipantes);
@@ -687,9 +710,14 @@ public class GeeksModel {
         LocalDate inicio = periodo.inicio(LocalDate.now());
         LocalDate hoje = LocalDate.now();
         return Transacao.consultar(c -> {
-            Map<Integer, Cliente> clientes = clientesPorId(c, hoje);
+            List<SessaoDAO.Linha> linhas = sessaoDAO.historico(c, inicio.atStartOfDay(), texto);
+            // carrega só os clientes que aparecem no resultado (não a lista inteira a cada tecla)
+            Map<Integer, Cliente> clientes = new HashMap<>();
+            for (Cliente cl : clienteDAO.porIds(c, linhas.stream().map(l -> l.idCliente).collect(Collectors.toSet()), hoje)) {
+                clientes.put(cl.getIdCliente(), cl);
+            }
             List<Sessao> lista = new ArrayList<>();
-            for (SessaoDAO.Linha l : sessaoDAO.historico(c, inicio.atStartOfDay(), texto)) {
+            for (SessaoDAO.Linha l : linhas) {
                 lista.add(montar(c, clientes, l, 0));
             }
             return lista;

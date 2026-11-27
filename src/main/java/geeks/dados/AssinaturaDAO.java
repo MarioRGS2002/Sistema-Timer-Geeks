@@ -10,6 +10,19 @@ import java.util.Optional;
 /** Assinaturas do Clube Geeks. Nada é apagado: cancelar = situacao 'CANCELADA'. */
 public class AssinaturaDAO {
 
+    /** Todos os clientes em dia no dia informado (uma consulta). */
+    public java.util.Set<Integer> emDiaEm(Connection c, LocalDate dia) throws SQLException {
+        java.util.Set<Integer> s = new java.util.HashSet<>();
+        try (PreparedStatement ps = Sql.preparar(c, "SELECT id_cliente FROM assinatura_clube "
+                + "WHERE situacao = 'ATIVA' AND data_fim >= ?", dia);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                s.add(rs.getInt(1));
+            }
+        }
+        return s;
+    }
+
     /** Cliente em dia: assinatura ATIVA com data_fim >= hoje. */
     public boolean emDia(Connection c, int idCliente, LocalDate hoje) throws SQLException {
         try (PreparedStatement ps = Sql.preparar(c, "SELECT 1 FROM assinatura_clube "

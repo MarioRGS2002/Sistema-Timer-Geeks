@@ -29,6 +29,21 @@ public class ClienteDAO {
         return listar(c, BASE + "WHERE c.id_cliente = ?", hoje, idCliente).stream().findFirst();
     }
 
+    /** Só os clientes destes ids (ativos ou não), numa consulta. */
+    public List<Cliente> porIds(Connection c, java.util.Collection<Integer> ids, LocalDate hoje) throws SQLException {
+        if (ids.isEmpty()) {
+            return List.of();
+        }
+        String marcas = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        Object[] params = new Object[ids.size() + 1];
+        params[0] = hoje;
+        int i = 1;
+        for (Integer id : ids) {
+            params[i++] = id;
+        }
+        return listar(c, BASE + "WHERE c.id_cliente IN (" + marcas + ")", params);
+    }
+
     public Optional<Cliente> porCpf(Connection c, String cpf, LocalDate hoje) throws SQLException {
         return listar(c, BASE + "WHERE c.ativo = 1 AND c.cpf = ?", hoje, cpf).stream().findFirst();
     }
