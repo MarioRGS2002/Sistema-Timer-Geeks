@@ -1,11 +1,8 @@
-package geeks.dados;
+package geeks.model;
 
 import geeks.BancoTeste;
-import geeks.model.Contexto;
-import geeks.model.FaturamentoModel;
-import geeks.model.LoginModel;
-import geeks.model.PeriodoFaturamento;
-import geeks.model.SerieFaturamento;
+import geeks.dados.PagamentoDAO;
+import geeks.dados.SessaoDAO;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;

@@ -310,6 +310,16 @@ public class GeeksModel {
     }
 
     /**
+     * Reservas cujo horário já terminou sem o cliente chegar viram NAO_COMPARECEU sozinhas (chamado
+     * pela atualização automática). Assim não ficam "ativas" para sempre na agenda.
+     * @return quantas foram marcadas
+     */
+    public int marcarReservasVencidas() {
+        LocalDateTime agora = Relogio.agora();
+        return Transacao.executar(c -> reservaDAO.marcarVencidas(c, agora));
+    }
+
+    /**
      * Reserva em que o cliente não veio: status NAO_COMPARECEU (não é cancelamento; a entrada paga,
      * se houver, fica com a loja). Só depois do horário de início.
      */
@@ -677,12 +687,6 @@ public class GeeksModel {
     public List<Cliente> getClientes() {
         LocalDate hoje = Relogio.hoje();
         return Transacao.consultar(c -> clienteDAO.listarAtivos(c, hoje));
-    }
-
-    /** Saldo de crédito de tempo do cliente, em minutos (créditos dentro da validade). */
-    public int getSaldoCredito(Cliente cliente) {
-        LocalDate hoje = Relogio.hoje();
-        return Transacao.consultar(c -> creditoDAO.saldo(c, cliente.getIdCliente(), hoje));
     }
 
     // ---------- auxiliares ----------

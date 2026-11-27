@@ -16,7 +16,8 @@
 --                             do banco de teste, backup e teste de restauração).
 --   geeks_app@localhost       usado pelo sistema: SELECT/INSERT/UPDATE em tudo.
 --                             DELETE só na tabela reserva (concedido pela
---                             migration V4, porque a tabela precisa existir).
+--                             migration V4, porque a tabela precisa existir;
+--                             revogado pela V8: hoje o app não apaga nada).
 -- A aplicação nunca usa root.
 -- ============================================================
 

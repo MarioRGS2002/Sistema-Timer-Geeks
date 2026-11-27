@@ -74,6 +74,15 @@ public class ReservaDAO {
                 + "AND status_reserva IN " + StatusReserva.ATIVAS_SQL + " AND id_sessao IS NULL", idReserva);
     }
 
+    /**
+     * Reservas que acabaram sem o cliente chegar (ativas, sem sessão, fim_previsto antes de {@code ate})
+     * viram NAO_COMPARECEU. A entrada paga, se houver, fica com a loja. @return quantas mudaram
+     */
+    public int marcarVencidas(Connection c, LocalDateTime ate) throws SQLException {
+        return Sql.atualizar(c, "UPDATE reserva SET status_reserva = " + StatusReserva.NAO_COMPARECEU.sql()
+                + " WHERE status_reserva IN " + StatusReserva.ATIVAS_SQL + " AND id_sessao IS NULL AND fim_previsto < ?", ate);
+    }
+
     /** Reservas ativas com início em [inicio, fim). */
     public List<Linha> ativasNoPeriodo(Connection c, LocalDateTime inicio, LocalDateTime fim) throws SQLException {
         return listar(c, "SELECT r.id_reserva, r.id_cliente, r.id_equipamento, r.inicio_previsto, r.fim_previsto "

@@ -85,6 +85,24 @@ class RevisaoErrosPontuaisTest {
     }
 
     @Test
+    void reservaQueAcabouSemOClienteVirViraNaoCompareceu() throws SQLException {
+        LocalDateTime ontem = LocalDateTime.now().minusDays(1).truncatedTo(ChronoUnit.MINUTES);
+        int vencida;
+        int futura;
+        try (Connection c = app()) {
+            vencida = Sql.inserir(c, "INSERT INTO reserva (inicio_previsto, fim_previsto, valor_previsto, id_cliente, id_equipamento) "
+                    + "VALUES (?, ?, 10.00, ?, ?)", ontem, ontem.plusHours(1), cli, pc1);
+        }
+        futura = model.registrarReserva(ana(), pc1(), LocalDateTime.now().plusHours(5), 60, null, false).getIdReserva();
+        assertEquals(1, model.marcarReservasVencidas());
+        try (Connection c = app()) {
+            assertEquals(1, Sql.contar(c, "SELECT COUNT(*) FROM reserva WHERE id_reserva = ? AND status_reserva = 'NAO_COMPARECEU'", vencida));
+            assertEquals(1, Sql.contar(c, "SELECT COUNT(*) FROM reserva WHERE id_reserva = ? AND status_reserva = 'PENDENTE_ENTRADA'", futura));
+        }
+        assertEquals(0, model.marcarReservasVencidas(), "não marca de novo");
+    }
+
+    @Test
     void historicoMostraONomeDeClienteDesativado() throws SQLException {
         LocalDateTime ini = LocalDateTime.now().minusMinutes(40).truncatedTo(ChronoUnit.SECONDS);
         int s;

@@ -71,7 +71,7 @@ Todos os comandos são no PowerShell, na pasta do projeto.
 
    Cria os bancos `geeks` e `geeks_test` e dois usuários:
    - `geeks_migrator`: dono da estrutura (cria/altera tabelas). Usado só na inicialização, pelas migrations.
-   - `geeks_app`: usado pelo sistema no dia a dia. Só `SELECT`, `INSERT`, `UPDATE` (e `DELETE` apenas em `reserva`). Não consegue apagar histórico nem alterar tabelas.
+   - `geeks_app`: usado pelo sistema no dia a dia. Só `SELECT`, `INSERT`, `UPDATE` (sem `DELETE` desde a migration V8). Não consegue apagar histórico nem alterar tabelas.
 
 3. **Build**:
 
@@ -101,8 +101,8 @@ java -jar target\sistema-geeks.jar
 Ao abrir, o sistema aplica as migrations pendentes (Flyway) **antes** do login. Se o banco estiver fora do ar,
 a senha estiver errada ou uma migration falhar, aparece uma janela de erro e o sistema fecha (código de saída 2).
 
-O `db.properties` é procurado, nesta ordem: `-Dgeeks.db.config=C:\caminho\db.properties`, a pasta atual, a pasta do `.jar`
-e `C:\ProgramData\SistemaGeeks` (sistema instalado).
+O `db.properties` é procurado, nesta ordem: `-Dgeeks.db.config=C:\caminho\db.properties`, a pasta atual, a pasta do `.jar`,
+a pasta acima da do `.jar` (ex.: rodando de `target\`) e `C:\ProgramData\SistemaGeeks` (sistema instalado).
 
 ### Dados de exemplo (só desenvolvimento)
 
@@ -137,7 +137,7 @@ Exemplo: `java -Dgeeks.janelaMinutos=30 -jar target\sistema-geeks.jar`
 ## Testes
 
 ```powershell
-mvn test           # só os testes sem banco (cálculo de cobrança)
+mvn test           # só os testes sem banco (cobrança, CPF e cadastro, regras, senhas, máscaras, consultas em fundo)
 mvn verify -Pdb    # todos, incluindo os que usam o MySQL (banco geeks_test)
 ```
 
@@ -173,7 +173,7 @@ powershell -ExecutionPolicy Bypass -File db\backup\agendar_backup.ps1      # tod
       tools/                        ConfigurarLoja (assistente da loja), CriarUsuario, CarregarSeedDev
     instalador/                     gerar_instalador.ps1 (jpackage + WiX -> .exe)
     src/main/resources/
-      db/migration/                 V1..V4 (Flyway) — migration aplicada NUNCA é editada; mudança = nova V5...
+      db/migration/                 V1..V8 (Flyway) — migration aplicada NUNCA é editada; mudança = nova V9...
       img/                          logos
     src/test/java/                  JUnit 5
 
@@ -186,7 +186,9 @@ powershell -ExecutionPolicy Bypass -File db\backup\agendar_backup.ps1      # tod
 - Funcionários: além disso, cada ação confere no banco se quem está logado ainda é gerente ativo
   (um gerente desativado em outro computador perde o acesso na hora, mesmo com o sistema aberto).
 - O banco recusa dados inválidos mesmo que o sistema tente gravar (CHECKs, chaves únicas, chaves estrangeiras).
-- O usuário do sistema (`geeks_app`) não consegue apagar clientes, sessões ou pagamentos, nem alterar a estrutura.
+- O usuário do sistema (`geeks_app`) não consegue apagar nada (nem clientes, sessões, pagamentos ou reservas), nem alterar a estrutura.
+- Dados pessoais de cliente (LGPD): o gerente remove pela ficha do cliente (veja "Revisão do código" abaixo).
+  Os backups automáticos ainda guardam os dados antigos até a rotação apagá-los (14 a 30 dias, `-DiasManter`).
 - Limitação: o MySQL não sabe quem é o funcionário logado (todos usam o `geeks_app`), então a diferença
   entre ATENDENTE e GERENTE é garantida pela aplicação, não pelo banco.
 
@@ -245,6 +247,19 @@ powershell -ExecutionPolicy Bypass -File db\backup\agendar_backup.ps1      # tod
 | Sessões | **+ Jogador**: amigos jogando junto no mesmo equipamento (até o máximo do tipo: PC 1, PlayStation 4, Switch 4, Xadrez 2). Quem paga é o titular; os acompanhantes ficam registrados e não podem estar em outra sessão (migration V7) |
 | Cobrança | sessão encerrada em até 2 minutos foi aberta **por engano**: não cobra (`geeks.toleranciaEnganoSegundos`) |
 | Banco | Flyway atualizado para a 13.12 |
+### Revisão do código (próxima versão, ainda não publicada)
+
+| Onde | O que mudou |
+|---|---|
+| Tela | as listas (sessões, reservas, histórico, avisos) consultam o banco **em segundo plano**: a janela não congela se o MySQL demorar; a busca do histórico espera 300 ms depois da última tecla |
+| Banco | conexão com `connectTimeout` 8 s e `socketTimeout` 60 s (consulta presa não trava para sempre) |
+| Preços | preço e id dos tipos saíram dos enums: cada equipamento leva o preço do seu tipo (`TipoEquipamento`); abrir sessão e assinar o Clube usam o preço **atual do banco**; sem a linha do plano no banco, assinar avisa |
+| Reservas | reserva que acabou sem o cliente chegar vira **NÃO COMPARECEU** sozinha; reservas de equipamento em manutenção continuam na agenda |
+| Clube | cancelar a assinatura é **só do gerente** |
+| LGPD | o gerente pode **remover os dados pessoais** de um cliente (ficha do cliente > "Remover dados pessoais (LGPD)", digitando o nome para confirmar). O cadastro vira "Cliente removido #id" sem CPF, telefone e responsável; reservas ativas são canceladas, o Clube é cancelado (estorno, se houver, pelo Caixa) e o crédito é zerado. Sessões, pagamentos e estornos ficam (o faturamento fecha igual) e o CPF fica livre para um novo cadastro. Não remove quem está numa sessão. Migration V8 |
+| Segurança | hash falso do login com o mesmo custo dos reais; propriedades `-Dgeeks.*` inválidas usam o padrão (com aviso no log); `geeks_app` sem `DELETE` (V8) |
+| Código | `ClienteService`, `ClubeService` e `Cpf`; `RegraNegocioException` (regra) separada de `ErroBanco` (infraestrutura); status em enums; `Relogio` para testar datas |
+
 ## Decisões a confirmar com a loja
 
 - Depois da 1ª hora, o tempo ABERTO é cobrado proporcional ao uso (por segundo, arredondado ao centavo).

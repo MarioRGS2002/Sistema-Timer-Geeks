@@ -89,6 +89,7 @@ public class AssinaturaDAO {
         }
     }
 
+    /** Último dia da assinatura (usado pelos testes do Clube para conferir a renovação). */
     public LocalDate dataFim(Connection c, int idAssinatura) throws SQLException {
         try (PreparedStatement ps = Sql.preparar(c, "SELECT data_fim FROM assinatura_clube WHERE id_assinatura = ?",
                 idAssinatura); ResultSet rs = ps.executeQuery()) {

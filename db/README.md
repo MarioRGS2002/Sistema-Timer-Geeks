@@ -22,9 +22,13 @@ A estrutura é criada pelas migrations em `src/main/resources/db/migration`, apl
 | V5 `credito_usado` | `participante_sessao.segundos_credito`: crédito de tempo usado em cada sessão |
 | V6 `estorno_nao_compareceu` | tabela `estorno`; status `NAO_COMPARECEU` em `reserva`; `sessao.fim_corrigido_por` |
 | V7 `jogadores_da_sessao` | `participante_sessao.titular`: quem paga a sessão (1) e os acompanhantes (0) |
+| V8 `anonimizar_cliente` | `cliente.anonimizado_em` (LGPD: dados pessoais removidos pelo gerente); `responsavel.cpf` aceita NULL; revoga o `DELETE` em `reserva` (cancelar é UPDATE) |
+
+Coluna sem uso no sistema hoje (mantida, apagar exige migration): `sessao.limite_reserva` (hora combinada para uma
+sessão ABERTA acabar; a tela usa tempo FECHADO no lugar).
 
 Regras:
-- **Nunca edite uma migration já aplicada** (o Flyway recusa: `validateOnMigrate`). Mudança de estrutura = novo arquivo `V5__descricao.sql`.
+- **Nunca edite uma migration já aplicada** (o Flyway recusa: `validateOnMigrate`). Mudança de estrutura = novo arquivo `V9__descricao.sql` (próxima versão livre).
 - `flyway clean` está desligado (`cleanDisabled`).
 - Migrations rodam com o `geeks_migrator`; o sistema usa o `geeks_app`.
 
@@ -33,7 +37,7 @@ Regras:
 | Usuário | Permissões | Uso |
 |---|---|---|
 | `geeks_migrator` | tudo em `geeks`, `geeks_test` e `geeks_restore_test` | migrations, ferramentas, backup |
-| `geeks_app` | `SELECT, INSERT, UPDATE` em `geeks` e `geeks_test`; `DELETE` só em `reserva` | o sistema no dia a dia |
+| `geeks_app` | `SELECT, INSERT, UPDATE` em `geeks` e `geeks_test` (o `DELETE` em `reserva` da V4 foi revogado pela V8) | o sistema no dia a dia |
 
 Para trocar uma senha: altere no `db.properties` e rode de novo `scripts\criar_bancos_e_usuarios.ps1` (faz `ALTER USER`).
 Depois, se usar backup: `backup\configurar_backup.ps1 -Recriar` (atenção: isso também gera uma nova senha de criptografia).

@@ -551,7 +551,7 @@ public class GeeksController {
     }
 
     // As atualizações das listas consultam o banco na thread de fundo (Fundo) e só mexem na tela na EDT.
-    private record Resumo(List<Sessao> ativas, BigDecimal faturamentoHoje) {
+    private record Resumo(List<Sessao> ativas, BigDecimal faturamentoHoje, int reservasVencidas) {
     }
 
     private record Agenda(YearMonth mes, LocalDate dia, java.util.Set<LocalDate> dias, List<Reserva> reservas) {
@@ -567,12 +567,16 @@ public class GeeksController {
     private void atualizarSessoes() {
         fundoSessoes.pedir(() -> {
             model.recarregarDispositivosSePreciso();
+            int vencidas = model.marcarReservasVencidas(); // reserva que acabou sem o cliente vir: não compareceu
             List<Sessao> ativas = model.getSessoesAtivas();
             // o total recebido no dia é informação do gerente (o atendente não vê)
-            return new Resumo(ativas, gerente ? model.getFaturamentoHoje() : BigDecimal.ZERO);
+            return new Resumo(ativas, gerente ? model.getFaturamentoHoje() : BigDecimal.ZERO, vencidas);
         }, r -> {
             view.getPainelSessoes().atualizarSessoes(r.ativas());
             view.getPainelSessoes().atualizarResumo(r.ativas().size(), r.faturamentoHoje());
+            if (r.reservasVencidas() > 0) {
+                atualizarReservas();
+            }
         });
     }
 
