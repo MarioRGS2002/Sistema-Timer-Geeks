@@ -1,5 +1,6 @@
 package geeks.dados;
 
+import geeks.model.RegraNegocioException;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -51,7 +52,7 @@ public class ReservaDAO {
                 + "FROM reserva AS r WHERE r.id_reserva = ? AND r.status_reserva IN ('PENDENTE_ENTRADA','CONFIRMADA') "
                 + "FOR UPDATE", idReserva);
         if (l.isEmpty()) {
-            throw new ErroBanco("Essa reserva não está mais ativa.");
+            throw new RegraNegocioException("Essa reserva não está mais ativa.");
         }
         return l.get(0);
     }

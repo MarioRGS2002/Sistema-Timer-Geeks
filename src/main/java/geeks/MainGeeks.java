@@ -4,6 +4,7 @@ import geeks.controller.LoginController;
 import geeks.dados.Banco;
 import geeks.dados.ConfigBanco;
 import geeks.dados.ErroBanco;
+import geeks.model.RegraNegocioException;
 import geeks.view.Dialogos;
 import org.flywaydb.core.api.FlywayException;
 
@@ -57,11 +58,12 @@ public class MainGeeks {
     /** Erros de banco/permissão que escaparem das telas aparecem no diálogo de erro do sistema. */
     private static void tratarErro(Thread t, Throwable e) {
         Throwable raiz = e;
-        while (!(raiz instanceof ErroBanco || raiz instanceof SecurityException) && raiz.getCause() != null) {
+        while (!(raiz instanceof ErroBanco || raiz instanceof SecurityException || raiz instanceof RegraNegocioException)
+                && raiz.getCause() != null) {
             raiz = raiz.getCause();
         }
         LOG.log(Level.SEVERE, "Erro não tratado em " + t.getName(), e);
-        String msg = raiz instanceof ErroBanco || raiz instanceof SecurityException
+        String msg = raiz instanceof ErroBanco || raiz instanceof SecurityException || raiz instanceof RegraNegocioException
                 ? raiz.getMessage()
                 : "Ocorreu um erro inesperado. Tente de novo.";
         long agora = System.currentTimeMillis();

@@ -62,6 +62,16 @@ class RegrasESenhasTest {
     }
 
     @Test
+    void violacaoDeRegraDoBancoViraRegraNegocioEFalhaDeRedeViraErroBanco() {
+        RuntimeException cpf = geeks.dados.ErroBanco.traduzir(new java.sql.SQLIntegrityConstraintViolationException(
+                "Duplicate entry '11144477735' for key 'cliente.uq_cliente_cpf'"));
+        assertTrue(cpf instanceof RegraNegocioException);
+        assertEquals("Já existe um cliente cadastrado com esse CPF.", cpf.getMessage());
+        RuntimeException rede = geeks.dados.ErroBanco.traduzir(new java.sql.SQLException("Communications link failure", "08S01"));
+        assertTrue(rede instanceof geeks.dados.ErroBanco);
+    }
+
+    @Test
     void hashFalsoTemOMesmoCustoDosHashesReais() {
         assertEquals(Senhas.CUSTO, Senhas.custoDe(Senhas.HASH_FALSO));
         assertEquals(Senhas.CUSTO, Senhas.custoDe(Senhas.gerarHash("abc12345".toCharArray())));

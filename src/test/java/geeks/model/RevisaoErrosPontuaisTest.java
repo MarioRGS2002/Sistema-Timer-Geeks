@@ -92,6 +92,8 @@ class RevisaoErrosPontuaisTest {
             s = BancoTeste.sessaoAtiva(c, "ABERTO", ini, null, pc1, atd, cli);
         }
         model.encerrarSessao("S" + s, "PIX", false);
+        assertThrows(RegraNegocioException.class, () -> model.encerrarSessao("S" + s, "PIX", false),
+                "sessão já encerrada é regra (não erro de banco)");
         try (Connection c = app()) {
             Sql.atualizar(c, "UPDATE cliente SET ativo = 0 WHERE id_cliente = ?", cli);
         }

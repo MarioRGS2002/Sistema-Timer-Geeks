@@ -354,7 +354,7 @@ public class GeeksModel {
         int idSessao = Transacao.executar(c -> {
             travarUtilizavel(c, dispositivo.getIdEquipamento());
             if (sessaoDAO.clienteEmSessaoAtiva(c, cliente.getIdCliente())) {
-                throw new IllegalStateException(cliente.getNome() + " já está em uma sessão ativa.");
+                throw new RegraNegocioException(cliente.getNome() + " já está em uma sessão ativa.");
             }
             Optional<ReservaDAO.Linha> daReserva = reservaDAO.doClienteParaAgora(c, dispositivo.getIdEquipamento(),
                     cliente.getIdCliente(), agora, Regras.JANELA_MINUTOS);
@@ -368,25 +368,19 @@ public class GeeksModel {
                     && prox.get().inicio.isBefore(limite.plusMinutes(Regras.JANELA_MINUTOS))) {
                 List<String> livres = equipamentoDAO.livresMesmoTipo(c, dispositivo.getIdEquipamento(), agora,
                         prox.get().fim, agora, Regras.JANELA_MINUTOS);
-                throw new IllegalStateException("O dispositivo " + dispositivo.getNome() + " tem reserva às "
+                throw new RegraNegocioException("O dispositivo " + dispositivo.getNome() + " tem reserva às "
                         + prox.get().inicio.toLocalTime() + "." + sugestao(livres));
             }
-            try {
-                TipoTempo tipo = previsto == null ? TipoTempo.ABERTO : TipoTempo.FECHADO;
-                // preço da hora lido agora do banco (a lista da tela pode ser de antes de uma mudança de preço)
-                int id = sessaoDAO.abrir(c, tipo.name(), agora, previsto, equipamentoDAO.valorHora(c, dispositivo.getIdEquipamento()),
-                        dispositivo.getIdEquipamento(), idFuncionario, cliente.getIdCliente());
-                if (daReserva.isPresent()) {
-                    reservaDAO.vincularSessao(c, daReserva.get().idReserva, id);
-                }
-                equipamentoDAO.definirStatus(c, dispositivo.getIdEquipamento(), "EM_USO");
-                return id;
-            } catch (SQLException e) {
-                if (String.valueOf(e.getMessage()).contains("uq_sessao_equipamento_em_uso")) {
-                    throw new IllegalStateException("O dispositivo " + dispositivo.getNome() + " já está em uso.");
-                }
-                throw e;
+            // equipamento já em uso (uq_sessao_equipamento_em_uso): a Transacao traduz para RegraNegocioException
+            TipoTempo tipo = previsto == null ? TipoTempo.ABERTO : TipoTempo.FECHADO;
+            // preço da hora lido agora do banco (a lista da tela pode ser de antes de uma mudança de preço)
+            int id = sessaoDAO.abrir(c, tipo.name(), agora, previsto, equipamentoDAO.valorHora(c, dispositivo.getIdEquipamento()),
+                    dispositivo.getIdEquipamento(), idFuncionario, cliente.getIdCliente());
+            if (daReserva.isPresent()) {
+                reservaDAO.vincularSessao(c, daReserva.get().idReserva, id);
             }
+            equipamentoDAO.definirStatus(c, dispositivo.getIdEquipamento(), "EM_USO");
+            return id;
         });
         return getSessoesAtivas().stream().filter(s -> s.getIdSessao() == idSessao).findFirst().orElse(null);
     }
@@ -401,11 +395,11 @@ public class GeeksModel {
         Transacao.executar(c -> {
             SessaoDAO.Linha s = sessaoDAO.travarAtiva(c, id);
             if (sessaoDAO.clienteEmSessaoAtiva(c, cliente.getIdCliente())) {
-                throw new IllegalStateException(cliente.getNome() + " já está em uma sessão ativa.");
+                throw new RegraNegocioException(cliente.getNome() + " já está em uma sessão ativa.");
             }
             if (sessaoDAO.participantes(c, id) >= s.maxParticipantes) {
                 Dispositivo d = dispositivoPorId.get(s.idEquipamento);
-                throw new IllegalStateException((d == null ? "Esse equipamento" : d.getNome()) + " aceita no máximo "
+                throw new RegraNegocioException((d == null ? "Esse equipamento" : d.getNome()) + " aceita no máximo "
                         + s.maxParticipantes + (s.maxParticipantes == 1 ? " jogador." : " jogadores."));
             }
             sessaoDAO.adicionarJogador(c, id, cliente.getIdCliente());
@@ -417,7 +411,7 @@ public class GeeksModel {
     private void travarUtilizavel(Connection c, int idEquipamento) throws SQLException {
         if ("INDISPONIVEL".equals(equipamentoDAO.statusTravando(c, idEquipamento))) {
             Dispositivo d = dispositivoPorId.get(idEquipamento);
-            throw new IllegalStateException((d == null ? "Esse equipamento" : d.getNome()) + " está em manutenção.");
+            throw new RegraNegocioException((d == null ? "Esse equipamento" : d.getNome()) + " está em manutenção.");
         }
     }
 
@@ -483,7 +477,7 @@ public class GeeksModel {
         return Transacao.executar(c -> {
             SessaoDAO.Linha s = sessaoDAO.travarAtiva(c, idSessao);
             if (s.previsto == null) {
-                throw new IllegalStateException("Sessão de tempo livre não precisa de mais tempo: ela segue até ser encerrada.");
+                throw new RegraNegocioException("Sessão de tempo livre não precisa de mais tempo: ela segue até ser encerrada.");
             }
             equipamentoDAO.travar(c, s.idEquipamento);
             LocalDateTime base = s.previsto.isAfter(agora) ? s.previsto : agora;
@@ -493,7 +487,7 @@ public class GeeksModel {
                     && prox.get().inicio.isBefore(novo.plusMinutes(Regras.JANELA_MINUTOS))) {
                 Dispositivo d = dispositivoPorId.get(s.idEquipamento);
                 List<String> livres = equipamentoDAO.livresMesmoTipo(c, s.idEquipamento, agora, novo, agora, Regras.JANELA_MINUTOS);
-                throw new IllegalStateException("Não dá para acrescentar: " + (d == null ? "o equipamento" : d.getNome())
+                throw new RegraNegocioException("Não dá para acrescentar: " + (d == null ? "o equipamento" : d.getNome())
                         + " tem reserva às " + prox.get().inicio.toLocalTime() + "." + sugestao(livres));
             }
             sessaoDAO.definirPrevisto(c, idSessao, novo);
@@ -507,11 +501,11 @@ public class GeeksModel {
      */
     public void marcarNaoCompareceu(Reserva reserva) {
         if (reserva.getDataHora().isAfter(LocalDateTime.now())) {
-            throw new IllegalStateException("A reserva ainda não começou. Para desistir antes do horário, use Cancelar.");
+            throw new RegraNegocioException("A reserva ainda não começou. Para desistir antes do horário, use Cancelar.");
         }
         Transacao.executar(c -> {
             if (reservaDAO.marcarNaoCompareceu(c, reserva.getIdReserva()) != 1) {
-                throw new IllegalStateException("Essa reserva não está mais ativa.");
+                throw new RegraNegocioException("Essa reserva não está mais ativa.");
             }
             return null;
         });
@@ -565,12 +559,12 @@ public class GeeksModel {
         });
     }
 
-    /** Encerramento em uma conexão já em transação (usado também pelos testes). */
-    public void encerrar(Connection c, int idSessao, LocalDateTime fim, int idFuncionario) throws SQLException {
+    /** Encerramento em uma conexão já em transação (do pacote: usado pelo encerrarSessao e pelos testes). */
+    void encerrar(Connection c, int idSessao, LocalDateTime fim, int idFuncionario) throws SQLException {
         encerrar(c, idSessao, fim, idFuncionario, Regras.FORMA_PAGAMENTO_PADRAO, false);
     }
 
-    public PreviaEncerramento encerrar(Connection c, int idSessao, LocalDateTime fim, int idFuncionario,
+    PreviaEncerramento encerrar(Connection c, int idSessao, LocalDateTime fim, int idFuncionario,
                                        String formaPagamento, boolean usarCredito) throws SQLException {
         SessaoDAO.Linha s = sessaoDAO.travarAtiva(c, idSessao);
         PreviaEncerramento r = calcularEncerramento(c, s, fim, usarCredito);
@@ -814,7 +808,7 @@ public class GeeksModel {
     public void cancelarReserva(Reserva reserva) {
         Transacao.executar(c -> {
             if (reservaDAO.cancelar(c, reserva.getIdReserva()) != 1) {
-                throw new IllegalStateException("Essa reserva não está mais ativa (já foi usada, cancelada ou marcada).");
+                throw new RegraNegocioException("Essa reserva não está mais ativa (já foi usada, cancelada ou marcada).");
             }
             return null;
         });
@@ -823,13 +817,13 @@ public class GeeksModel {
     private void verificarConflito(Connection c, Dispositivo d, int idIgnorar, LocalDateTime ini, LocalDateTime fim,
                                    LocalDateTime agora, boolean ignorarAviso) throws SQLException {
         if (reservaDAO.conflitos(c, d.getIdEquipamento(), idIgnorar, ini, fim, Regras.JANELA_MINUTOS) > 0) {
-            throw new IllegalStateException("Esse dispositivo já tem reserva em um horário próximo (mínimo de "
+            throw new RegraNegocioException("Esse dispositivo já tem reserva em um horário próximo (mínimo de "
                     + Regras.JANELA_MINUTOS + " minutos de intervalo).");
         }
         Optional<LocalDateTime> fechadaAte = reservaDAO.sessaoFechadaAte(c, d.getIdEquipamento());
         if (fechadaAte.isPresent() && ini.isBefore(fechadaAte.get().plusMinutes(Regras.JANELA_MINUTOS))) {
             List<String> livres = equipamentoDAO.livresMesmoTipo(c, d.getIdEquipamento(), ini, fim, agora, Regras.JANELA_MINUTOS);
-            throw new IllegalStateException("O dispositivo " + d.getNome() + " está em uso até "
+            throw new RegraNegocioException("O dispositivo " + d.getNome() + " está em uso até "
                     + fechadaAte.get().toLocalTime() + "." + sugestao(livres));
         }
         if (!ignorarAviso && ini.isBefore(agora.plusMinutes(Regras.JANELA_MINUTOS))
@@ -950,7 +944,7 @@ public class GeeksModel {
         try {
             return Integer.parseInt(s);
         } catch (NumberFormatException e) {
-            throw new ErroBanco("Identificador inválido: " + id);
+            throw new RegraNegocioException("Identificador inválido: " + id);
         }
     }
 }

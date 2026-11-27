@@ -1,5 +1,6 @@
 package geeks.dados;
 
+import geeks.model.RegraNegocioException;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -94,12 +95,12 @@ public class SessaoDAO {
         try (PreparedStatement ps = Sql.preparar(c, "SELECT id_sessao FROM sessao WHERE id_sessao = ? FOR UPDATE", idSessao);
              ResultSet rs = ps.executeQuery()) {
             if (!rs.next()) {
-                throw new ErroBanco("Sessão não encontrada.");
+                throw new RegraNegocioException("Sessão não encontrada.");
             }
         }
         List<Linha> l = listar(c, BASE + "WHERE s.id_sessao = ? AND s.horario_fim IS NULL", idSessao);
         if (l.isEmpty()) {
-            throw new ErroBanco("Essa sessão já foi encerrada.");
+            throw new RegraNegocioException("Essa sessão já foi encerrada.");
         }
         return l.get(0);
     }
@@ -143,7 +144,7 @@ public class SessaoDAO {
         int n = Sql.atualizar(c, "UPDATE sessao SET horario_fim = ?, status_sessao = 'ENCERRADA', valor_total_devido = ? "
                 + "WHERE id_sessao = ? AND horario_fim IS NULL", fim, valorTotal, idSessao);
         if (n != 1) {
-            throw new ErroBanco("Essa sessão já foi encerrada.");
+            throw new RegraNegocioException("Essa sessão já foi encerrada.");
         }
     }
 

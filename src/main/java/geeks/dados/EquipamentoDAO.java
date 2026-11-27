@@ -1,5 +1,6 @@
 package geeks.dados;
 
+import geeks.model.RegraNegocioException;
 import geeks.model.Dispositivo;
 import geeks.model.PlanoClube;
 import geeks.model.TipoEquipamento;
@@ -32,7 +33,7 @@ public class EquipamentoDAO {
                 + "INNER JOIN tipo_equipamento AS t ON t.id_tipo = e.id_tipo WHERE e.id_equipamento = ?", idEquipamento);
              ResultSet rs = ps.executeQuery()) {
             if (!rs.next()) {
-                throw new ErroBanco("Equipamento não encontrado.");
+                throw new RegraNegocioException("Equipamento não encontrado.");
             }
             return rs.getBigDecimal(1);
         }
@@ -83,7 +84,7 @@ public class EquipamentoDAO {
         try (PreparedStatement ps = Sql.preparar(c, "SELECT status FROM equipamento WHERE id_equipamento = ? FOR UPDATE",
                 idEquipamento); ResultSet rs = ps.executeQuery()) {
             if (!rs.next()) {
-                throw new ErroBanco("Equipamento não encontrado.");
+                throw new RegraNegocioException("Equipamento não encontrado.");
             }
             return rs.getString(1);
         }
@@ -133,7 +134,7 @@ public class EquipamentoDAO {
                 "SELECT id_equipamento FROM equipamento WHERE id_equipamento = ? FOR UPDATE", idEquipamento);
              ResultSet rs = ps.executeQuery()) {
             if (!rs.next()) {
-                throw new ErroBanco("Equipamento não encontrado.");
+                throw new RegraNegocioException("Equipamento não encontrado.");
             }
         }
     }

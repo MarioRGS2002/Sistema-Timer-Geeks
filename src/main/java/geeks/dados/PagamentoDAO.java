@@ -1,5 +1,6 @@
 package geeks.dados;
 
+import geeks.model.RegraNegocioException;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -31,7 +32,7 @@ public class PagamentoDAO {
     public int idForma(Connection c, String nome) throws SQLException {
         long id = Sql.contar(c, "SELECT id_forma_pagamento FROM forma_pagamento WHERE nome = ? AND ativo = 1", nome);
         if (id == 0) {
-            throw new ErroBanco("Forma de pagamento \"" + nome + "\" não cadastrada.");
+            throw new RegraNegocioException("Forma de pagamento \"" + nome + "\" não cadastrada.");
         }
         return (int) id;
     }

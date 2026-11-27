@@ -63,7 +63,7 @@ public class LojaModel {
         return Transacao.executar(c -> {
             String status = dao.statusTravando(c, idEquipamento);
             if (emManutencao && "EM_USO".equals(status)) {
-                throw new IllegalStateException("Esse equipamento está em uso agora. Encerre a sessão antes de colocar em manutenção.");
+                throw new RegraNegocioException("Esse equipamento está em uso agora. Encerre a sessão antes de colocar em manutenção.");
             }
             dao.definirManutencao(c, idEquipamento, emManutencao);
             return dao.listarTodos(c, agora).stream().filter(r -> (int) r[0] == idEquipamento)

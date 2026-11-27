@@ -28,7 +28,7 @@ public final class Transacao {
                 c.setAutoCommit(autoCommitAntes);
             }
         } catch (SQLException e) {
-            throw ErroBanco.de(e);
+            throw ErroBanco.traduzir(e);
         }
     }
 
@@ -37,7 +37,7 @@ public final class Transacao {
         try (Connection c = Banco.conexao()) {
             return bloco.executar(c);
         } catch (SQLException e) {
-            throw ErroBanco.de(e);
+            throw ErroBanco.traduzir(e);
         }
     }
 }
