@@ -109,6 +109,16 @@ public class GeeksModel {
         return clientes.ficha(idCliente);
     }
 
+    /** @see ClienteService#previaRemocao */
+    public ClienteService.PreviaRemocao previaRemocao(int idCliente) {
+        return clientes.previaRemocao(idCliente);
+    }
+
+    /** @see ClienteService#anonimizar */
+    public void removerDadosCliente(int idCliente, String confirmacao) {
+        clientes.anonimizar(idCliente, confirmacao);
+    }
+
     public List<Cliente> buscarClientes(String termo) {
         return clientes.buscarVarios(termo);
     }

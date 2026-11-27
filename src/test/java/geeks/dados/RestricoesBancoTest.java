@@ -133,16 +133,13 @@ class RestricoesBancoTest {
     }
 
     @Test
-    void appNaoApagaClienteSessaoNemPagamentoMasApagaReserva() throws SQLException {
+    void appNaoApagaNada() throws SQLException {
         int s = BancoTeste.sessaoAtiva(c, "ABERTO", agora, null, equip, func, cli);
         Sql.atualizar(c, "INSERT INTO pagamento (valor_pago, tipo_pagamento, id_funcionario, id_sessao) VALUES (0, 'SESSAO', ?, ?)", func, s);
-        for (String tabela : new String[]{"cliente", "sessao", "pagamento", "participante_sessao", "funcionario"}) {
+        for (String tabela : new String[]{"cliente", "sessao", "pagamento", "participante_sessao", "funcionario", "reserva"}) {
             SQLException e = assertThrows(SQLException.class, () -> Sql.atualizar(c, "DELETE FROM " + tabela));
             assertEquals(1142, e.getErrorCode(), "DELETE deveria ser negado em " + tabela);
         }
-        int r = Sql.inserir(c, "INSERT INTO reserva (inicio_previsto, fim_previsto, valor_previsto, id_cliente, id_equipamento) "
-                + "VALUES (?, ?, 10.00, ?, ?)", agora.plusDays(1), agora.plusDays(1).plusHours(1), cli, equip);
-        assertEquals(1, Sql.atualizar(c, "DELETE FROM reserva WHERE id_reserva = ?", r));
     }
 
     @Test

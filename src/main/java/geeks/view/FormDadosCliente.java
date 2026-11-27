@@ -21,7 +21,19 @@ public class FormDadosCliente extends FormularioGeeks {
     private static final DateTimeFormatter DATA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private final Componentes.BlocoIcone avatar;
 
+    private boolean removerPedido;
+
+    /** O gerente clicou em "Remover dados pessoais". */
+    public boolean isRemoverPedido() {
+        return removerPedido;
+    }
+
     public FormDadosCliente(FichaCliente f) {
+        this(f, false);
+    }
+
+    /** @param podeRemover mostra o botão "Remover dados pessoais (LGPD)" (só para o gerente) */
+    public FormDadosCliente(FichaCliente f, boolean podeRemover) {
         super("Dados do usuário", "Editar dados", Icone.Tipo.LAPIS, true);
         setTextoCancelar("Fechar");
         Cliente c = f.getCliente();
@@ -79,6 +91,17 @@ public class FormDadosCliente extends FormularioGeeks {
         largura.add(cartao, BorderLayout.CENTER);
         largura.setPreferredSize(new java.awt.Dimension(560, largura.getPreferredSize().height));
         getCorpo().add(largura, BorderLayout.CENTER);
+        if (podeRemover) {
+            BotaoGeeks remover = new BotaoGeeks("Remover dados pessoais (LGPD)", null, BotaoGeeks.Estilo.LINK);
+            remover.setToolTipText("Apaga nome, CPF, telefone e responsável. O histórico e o faturamento continuam.");
+            remover.addActionListener(e -> {
+                removerPedido = true;
+                fechar();
+            });
+            JPanel linha = Componentes.transparente(new FlowLayout(FlowLayout.LEFT, 0, 10));
+            linha.add(remover);
+            getCorpo().add(linha, BorderLayout.SOUTH);
+        }
     }
 
     /** Uma seção com título e até 4 pares rótulo/valor (pares null são ignorados). */

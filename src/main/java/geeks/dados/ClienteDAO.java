@@ -9,6 +9,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -96,6 +97,53 @@ public class ClienteDAO {
             }
         }
         return m;
+    }
+
+    // ---------- Anonimização (LGPD, migration V8) ----------
+
+    /** Trava o cliente; true se existe e ainda não foi anonimizado. */
+    public boolean travarParaAnonimizar(Connection c, int idCliente) throws SQLException {
+        try (PreparedStatement ps = Sql.preparar(c, "SELECT anonimizado_em FROM cliente WHERE id_cliente = ? FOR UPDATE",
+                idCliente); ResultSet rs = ps.executeQuery()) {
+            return rs.next() && rs.getTimestamp(1) == null;
+        }
+    }
+
+    /** O cliente está jogando agora (titular ou jogador em sessão sem fim)? */
+    public boolean emSessaoAberta(Connection c, int idCliente) throws SQLException {
+        return Sql.contar(c, "SELECT COUNT(*) FROM participante_sessao AS ps INNER JOIN sessao AS s "
+                + "ON s.id_sessao = ps.id_sessao WHERE ps.id_cliente = ? AND s.horario_fim IS NULL", idCliente) > 0;
+    }
+
+    /** Reservas ainda ativas do cliente. */
+    public long reservasAtivas(Connection c, int idCliente) throws SQLException {
+        return Sql.contar(c, "SELECT COUNT(*) FROM reserva WHERE id_cliente = ? AND status_reserva IN "
+                + geeks.model.StatusReserva.ATIVAS_SQL, idCliente);
+    }
+
+    /** Cancela as reservas ativas do cliente (status CANCELADA; nada é apagado). */
+    public int cancelarReservas(Connection c, int idCliente) throws SQLException {
+        return Sql.atualizar(c, "UPDATE reserva SET status_reserva = " + geeks.model.StatusReserva.CANCELADA.sql()
+                + " WHERE id_cliente = ? AND status_reserva IN " + geeks.model.StatusReserva.ATIVAS_SQL, idCliente);
+    }
+
+    /** Zera o crédito de tempo que sobrou (o registro do crédito continua, com 0 minutos). */
+    public int zerarCredito(Connection c, int idCliente) throws SQLException {
+        return Sql.atualizar(c, "UPDATE credito_tempo SET minutos_restantes = 0 WHERE id_cliente = ? AND minutos_restantes > 0",
+                idCliente);
+    }
+
+    /**
+     * Troca os dados pessoais por valores neutros: nome "Cliente removido #id", sem CPF, telefone e
+     * apelido, nascimento 01/01 do mesmo ano (a regra de idade continua aproximada), inativo.
+     * Responsáveis: nome neutro, sem CPF, telefone e parentesco.
+     */
+    public void anonimizar(Connection c, int idCliente, LocalDateTime quando) throws SQLException {
+        Sql.atualizar(c, "UPDATE cliente SET nome = CONCAT('Cliente removido #', id_cliente), cpf = NULL, telefone = NULL, "
+                + "apelido = NULL, data_nascimento = MAKEDATE(YEAR(data_nascimento), 1), ativo = 0, anonimizado_em = ? "
+                + "WHERE id_cliente = ?", quando, idCliente);
+        Sql.atualizar(c, "UPDATE responsavel SET nome = 'Responsável removido', cpf = NULL, telefone = NULL, "
+                + "parentesco = NULL WHERE id_cliente = ?", idCliente);
     }
 
     public boolean existeCpf(Connection c, String cpf) throws SQLException {

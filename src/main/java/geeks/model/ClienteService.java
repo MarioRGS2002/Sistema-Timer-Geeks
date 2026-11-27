@@ -186,6 +186,61 @@ public class ClienteService {
         });
     }
 
+    /** O que a anonimização vai fazer (para a tela mostrar antes de confirmar). */
+    public record PreviaRemocao(String nome, long reservasAtivas, boolean clubeAtivo, int minutosCredito) {
+    }
+
+    /** Prévia para a confirmação. Só o gerente. */
+    public PreviaRemocao previaRemocao(int idCliente) {
+        Contexto.exigirGerente();
+        LocalDate hoje = Relogio.hoje();
+        return Transacao.consultar(c -> {
+            Cliente cl = clienteDAO.porId(c, idCliente, hoje)
+                    .orElseThrow(() -> new RegraNegocioException("Cliente não encontrado."));
+            return new PreviaRemocao(cl.getNome(), clienteDAO.reservasAtivas(c, idCliente),
+                    new geeks.dados.AssinaturaDAO().emDia(c, idCliente, hoje), creditoDAO.saldo(c, idCliente, hoje));
+        });
+    }
+
+    /**
+     * Apaga os dados pessoais do cliente (LGPD) sem apagar o histórico: o cadastro vira "Cliente
+     * removido #id" sem CPF, telefone e responsável identificável; reservas ativas são canceladas,
+     * o Clube é cancelado (sem estorno automático: se houver, é pelo Caixa) e o crédito de tempo é
+     * zerado. Sessões, pagamentos e estornos continuam (o faturamento fecha igual).
+     * Só o GERENTE. Tudo numa transação.
+     *
+     * @param confirmacao o nome do cliente digitado de novo pelo gerente (confirma que é a pessoa certa)
+     * @throws RegraNegocioException se o cliente está jogando agora, já foi removido ou a confirmação não bate
+     */
+    public void anonimizar(int idCliente, String confirmacao) {
+        Contexto.exigirGerente();
+        LocalDate hoje = Relogio.hoje();
+        LocalDateTime agora = Relogio.agora().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        geeks.dados.AssinaturaDAO assinaturas = new geeks.dados.AssinaturaDAO();
+        Transacao.executar(c -> {
+            Cliente cl = clienteDAO.porId(c, idCliente, hoje)
+                    .orElseThrow(() -> new RegraNegocioException("Cliente não encontrado."));
+            if (!clienteDAO.travarParaAnonimizar(c, idCliente)) {
+                throw new RegraNegocioException("Os dados desse cliente já foram removidos.");
+            }
+            if (confirmacao == null || !normalizar(confirmacao).equals(normalizar(cl.getNome()))) {
+                throw new RegraNegocioException("Para confirmar, digite o nome do cliente exatamente como está no cadastro.");
+            }
+            if (clienteDAO.emSessaoAberta(c, idCliente)) {
+                throw new RegraNegocioException(cl.getNome() + " está em uma sessão agora. Encerre a sessão antes de remover os dados.");
+            }
+            clienteDAO.cancelarReservas(c, idCliente);
+            assinaturas.cancelar(c, idCliente);
+            clienteDAO.zerarCredito(c, idCliente);
+            clienteDAO.anonimizar(c, idCliente, agora);
+            return null;
+        });
+    }
+
+    private static String normalizar(String s) {
+        return s.trim().replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
     /** Clientes ativos, por nome. */
     public List<Cliente> ativos() {
         LocalDate hoje = Relogio.hoje();

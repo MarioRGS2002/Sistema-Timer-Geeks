@@ -122,6 +122,11 @@ public abstract class FormularioGeeks extends JPanel {
         this.aoCancelar = r;
     }
 
+    /** Fecha a janela como se fosse "Cancelar" (para botões extras do formulário). */
+    protected void fechar() {
+        aoCancelar.run();
+    }
+
     @Override
     protected void paintComponent(Graphics g0) {
         Graphics2D g = (Graphics2D) g0.create();

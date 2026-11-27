@@ -346,7 +346,12 @@ public class GeeksController {
             Dialogos.info(view, "Não encontrei o cadastro desse cliente.");
             return;
         }
-        if (!Dialogos.mostrarCliente(view, ficha)) {
+        Dialogos.AcaoFicha acao = Dialogos.mostrarCliente(view, ficha, gerente);
+        if (acao == Dialogos.AcaoFicha.REMOVER_DADOS) {
+            removerDadosCliente(idCliente);
+            return;
+        }
+        if (acao != Dialogos.AcaoFicha.EDITAR) {
             return;
         }
         String[] valores = null;
@@ -366,6 +371,39 @@ public class GeeksController {
             } catch (IllegalArgumentException ex) {
                 Dialogos.erro(view, ex.getMessage()); // volta para o formulário com o que foi digitado
             }
+        }
+    }
+
+    /**
+     * LGPD: o gerente remove os dados pessoais do cliente. Mostra o que vai acontecer e pede para
+     * digitar o nome de novo (a regra e a permissão também são conferidas no model).
+     */
+    private void removerDadosCliente(int idCliente) {
+        try {
+            geeks.model.ClienteService.PreviaRemocao p = model.previaRemocao(idCliente);
+            StringBuilder msg = new StringBuilder("Remover os dados pessoais de ").append(p.nome()).append("?\n\n")
+                    .append("Nome, CPF, telefone e responsável serão apagados. O histórico de sessões e o faturamento continuam,\n")
+                    .append("mas sem identificar a pessoa. Isso NÃO pode ser desfeito.\n");
+            if (p.reservasAtivas() > 0) {
+                msg.append("\n- ").append(p.reservasAtivas()).append(" reserva(s) ativa(s) serão canceladas.");
+            }
+            if (p.clubeAtivo()) {
+                msg.append("\n- A assinatura do Clube será cancelada (estorno, se houver, pelo Caixa).");
+            }
+            if (p.minutosCredito() > 0) {
+                msg.append("\n- O crédito de ").append(p.minutosCredito()).append(" min será perdido.");
+            }
+            msg.append("\n\nPara confirmar, digite o nome do cliente:");
+            String digitado = Dialogos.pedirTexto(view, "Remover dados pessoais", msg.toString());
+            if (digitado == null) {
+                return;
+            }
+            model.removerDadosCliente(idCliente, digitado);
+            atualizarHistorico();
+            atualizarReservas();
+            Dialogos.sucesso(view, "Dados pessoais removidos. O cliente aparece como \"Cliente removido #" + idCliente + "\".");
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            Dialogos.erro(view, ex.getMessage());
         }
     }
 

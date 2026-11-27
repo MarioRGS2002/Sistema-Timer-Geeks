@@ -130,6 +130,23 @@ public final class Dialogos {
         return exibir(pai, "Dados do usuário", new FormDadosCliente(ficha));
     }
 
+    /** O que o usuário escolheu na ficha do cliente. */
+    public enum AcaoFicha { FECHAR, EDITAR, REMOVER_DADOS }
+
+    /** Ficha com o botão "Remover dados pessoais" quando {@code podeRemover} (gerente). */
+    public static AcaoFicha mostrarCliente(Component pai, geeks.model.FichaCliente ficha, boolean podeRemover) {
+        FormDadosCliente form = new FormDadosCliente(ficha, podeRemover);
+        if (exibir(pai, "Dados do usuário", form)) {
+            return AcaoFicha.EDITAR;
+        }
+        return form.isRemoverPedido() ? AcaoFicha.REMOVER_DADOS : AcaoFicha.FECHAR;
+    }
+
+    /** Pede um texto numa caixa simples (null se cancelar). */
+    public static String pedirTexto(Component pai, String titulo, String mensagem) {
+        return javax.swing.JOptionPane.showInputDialog(pai, mensagem, titulo, javax.swing.JOptionPane.WARNING_MESSAGE);
+    }
+
     /** Formulário de edição preenchido, ou null se cancelar. */
     public static FormEditarCliente editarCliente(Component pai, geeks.model.FichaCliente ficha, String[] valores) {
         FormEditarCliente form = new FormEditarCliente(ficha, valores);
