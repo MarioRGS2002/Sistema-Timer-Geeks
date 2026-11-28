@@ -247,7 +247,7 @@ powershell -ExecutionPolicy Bypass -File db\backup\agendar_backup.ps1      # tod
 | Sessões | **+ Jogador**: amigos jogando junto no mesmo equipamento (até o máximo do tipo: PC 1, PlayStation 4, Switch 4, Xadrez 2). Quem paga é o titular; os acompanhantes ficam registrados e não podem estar em outra sessão (migration V7) |
 | Cobrança | sessão encerrada em até 2 minutos foi aberta **por engano**: não cobra (`geeks.toleranciaEnganoSegundos`) |
 | Banco | Flyway atualizado para a 13.12 |
-### Revisão do código (próxima versão, ainda não publicada)
+### Revisão do código (versão 1.0.7)
 
 | Onde | O que mudou |
 |---|---|
