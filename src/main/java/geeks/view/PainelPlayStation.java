@@ -34,8 +34,21 @@ public class PainelPlayStation extends JPanel {
     private final ImageIcon logo = Tema.imagem("/img/geeks_logo.png", 270);
     private Timer timer;
 
+    /** Com a janela expandida a faixa ocupa esta fração da largura; no tamanho normal fica com LARGURA. */
+    private static final double FRACAO_EXPANDIDA = 0.30;
+
+    /**
+     * Na janela normal: LARGURA (como sempre foi). Expandida (tela cheia): cresce junto com a
+     * janela, até {@link #FRACAO_EXPANDIDA} da largura, para não ficar uma faixa estreita e longe.
+     */
+    @Override
+    public Dimension getPreferredSize() {
+        int larguraPai = getParent() == null ? 0 : getParent().getWidth();
+        int largura = Math.max(LARGURA, (int) (larguraPai * FRACAO_EXPANDIDA));
+        return new Dimension(largura, ALTURA);
+    }
+
     public PainelPlayStation() {
-        setPreferredSize(new Dimension(LARGURA, ALTURA));
         for (int i = 0; i < QUANTIDADE; i++) {
             simbolos.add(new Simbolo(i));
         }
