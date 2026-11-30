@@ -29,7 +29,7 @@ public class FuncionarioDAO {
     /** Busca funcionário ATIVO pelo login (funcionário inativo não entra). */
     public Optional<Registro> buscarAtivo(Connection c, String login) throws SQLException {
         String sql = "SELECT f.id_funcionario, f.login, f.nome, f.senha_hash, f.cargo "
-                + "FROM funcionario AS f WHERE f.login = ? AND f.ativo = 1";
+                + "FROM funcionario AS f WHERE f.login = ? AND f.ativo = 1 AND f.removido_em IS NULL";
         try (PreparedStatement ps = Sql.preparar(c, sql, login); ResultSet rs = ps.executeQuery()) {
             if (!rs.next()) {
                 return Optional.empty();
@@ -46,20 +46,23 @@ public class FuncionarioDAO {
         public final String nome;
         public final String cargo;
         public final boolean ativo;
+        /** Excluído (V9): não trabalha mais na loja; não aparece na lista e não pode ser reativado. */
+        public final boolean removido;
 
-        Linha(int id, String login, String nome, String cargo, boolean ativo) {
+        Linha(int id, String login, String nome, String cargo, boolean ativo, boolean removido) {
             this.id = id;
             this.login = login;
             this.nome = nome;
             this.cargo = cargo;
             this.ativo = ativo;
+            this.removido = removido;
         }
     }
 
     /** Todos os funcionários: ativos primeiro, gerentes antes de atendentes, depois por nome. */
     public java.util.List<Linha> listar(Connection c) throws SQLException {
-        String sql = "SELECT f.id_funcionario, f.login, f.nome, f.cargo, f.ativo FROM funcionario AS f "
-                + "ORDER BY f.ativo DESC, f.cargo DESC, f.nome";
+        String sql = "SELECT f.id_funcionario, f.login, f.nome, f.cargo, f.ativo, f.removido_em FROM funcionario AS f "
+                + "WHERE f.removido_em IS NULL ORDER BY f.ativo DESC, f.cargo DESC, f.nome";
         java.util.List<Linha> l = new java.util.ArrayList<>();
         try (PreparedStatement ps = Sql.preparar(c, sql); ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
@@ -71,7 +74,7 @@ public class FuncionarioDAO {
 
     /** Trava a linha do funcionário (SELECT ... FOR UPDATE) e devolve os dados; vazio se não existir. */
     public Optional<Linha> travar(Connection c, int id) throws SQLException {
-        String sql = "SELECT f.id_funcionario, f.login, f.nome, f.cargo, f.ativo FROM funcionario AS f "
+        String sql = "SELECT f.id_funcionario, f.login, f.nome, f.cargo, f.ativo, f.removido_em FROM funcionario AS f "
                 + "WHERE f.id_funcionario = ? FOR UPDATE";
         try (PreparedStatement ps = Sql.preparar(c, sql, id); ResultSet rs = ps.executeQuery()) {
             return rs.next() ? Optional.of(lerLinha(rs)) : Optional.empty();
@@ -109,9 +112,25 @@ public class FuncionarioDAO {
         Sql.atualizar(c, "UPDATE funcionario SET ativo = ? WHERE id_funcionario = ?", ativo ? 1 : 0, id);
     }
 
+    /**
+     * Exclui quem não trabalha mais na loja, sem apagar a linha (o histórico guarda quem abriu sessões e
+     * recebeu pagamentos): desativa, marca removido_em, troca a senha por uma impossível e libera o login
+     * ("removido-<id>") para poder ser usado por outra pessoa. O nome continua no histórico.
+     */
+    public void remover(Connection c, int id, java.time.LocalDateTime quando, String hashImpossivel) throws SQLException {
+        Sql.atualizar(c, "UPDATE funcionario SET ativo = 0, removido_em = ?, senha_hash = ?, "
+                + "login = CONCAT('removido-', id_funcionario) WHERE id_funcionario = ?", quando, hashImpossivel, id);
+    }
+
+    /** O funcionário ainda pode usar o sistema (ativo e não excluído)? */
+    public boolean podeEntrar(Connection c, int id) throws SQLException {
+        return Sql.contar(c, "SELECT COUNT(*) FROM funcionario WHERE id_funcionario = ? AND ativo = 1 "
+                + "AND removido_em IS NULL", id) > 0;
+    }
+
     private static Linha lerLinha(ResultSet rs) throws SQLException {
         return new Linha(rs.getInt("id_funcionario"), rs.getString("login"), rs.getString("nome"),
-                rs.getString("cargo"), rs.getInt("ativo") == 1);
+                rs.getString("cargo"), rs.getInt("ativo") == 1, rs.getTimestamp("removido_em") != null);
     }
 
     /** Cria o funcionário ou, se o login já existir, atualiza nome, cargo, senha e reativa. */

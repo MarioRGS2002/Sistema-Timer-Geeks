@@ -19,7 +19,8 @@ import java.util.Locale;
  *   <li>ninguém desativa a si mesmo;</li>
  *   <li>sempre sobra pelo menos um gerente ativo;</li>
  *   <li>senha com pelo menos 8 caracteres, guardada só como hash BCrypt;</li>
- *   <li>nada é apagado: desativar só impede o login (o histórico continua com o nome dele).</li>
+ *   <li>nada é apagado: desativar só impede o login (o histórico continua com o nome dele);</li>
+ *   <li>excluir (não trabalha mais na loja): some da lista, não volta e libera o login.</li>
  * </ul>
  */
 public class FuncionariosModel {
@@ -100,10 +101,54 @@ public class FuncionariosModel {
         Contexto.exigirGerente();
         Transacao.executar(c -> {
             exigirGerenteAtivo(c);
-            dao.travar(c, idFuncionario).orElseThrow(() -> new IllegalArgumentException("Funcionário não encontrado."));
+            FuncionarioDAO.Linha f = dao.travar(c, idFuncionario)
+                    .orElseThrow(() -> new IllegalArgumentException("Funcionário não encontrado."));
+            if (f.removido) {
+                throw new RegraNegocioException("Esse funcionário foi excluído. Para ele voltar, cadastre de novo.");
+            }
             dao.definirAtivo(c, idFuncionario, true);
             return null;
         });
+    }
+
+    /**
+     * Exclui quem não trabalha mais na loja (atendente ou gerente). Não apaga a linha: as sessões,
+     * pagamentos e estornos continuam mostrando quem fez. Ele não entra mais, some da lista, não pode
+     * ser reativado e o login fica livre para outra pessoa. Mesmas travas do desativar: ninguém exclui
+     * a si mesmo e sempre sobra um gerente ativo.
+     */
+    public void excluir(int idFuncionario) {
+        Contexto.exigirGerente();
+        if (idFuncionario == Contexto.idFuncionario()) {
+            throw new IllegalArgumentException("Você não pode excluir o seu próprio acesso.");
+        }
+        // hash de um texto aleatório: nenhuma senha confere com ele
+        char[] aleatoria = Long.toHexString(new java.security.SecureRandom().nextLong()).toCharArray();
+        String impossivel = Senhas.gerarHash(aleatoria);
+        java.time.LocalDateTime agora = Relogio.agora().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        Transacao.executar(c -> {
+            int gerentes = dao.gerentesAtivosTravando(c); // mesma ordem de travas do desativar (sem deadlock)
+            exigirGerenteAtivo(c);
+            FuncionarioDAO.Linha f = dao.travar(c, idFuncionario)
+                    .orElseThrow(() -> new IllegalArgumentException("Funcionário não encontrado."));
+            if (f.removido) {
+                return null;
+            }
+            if ("GERENTE".equals(f.cargo) && f.ativo && gerentes <= 1) {
+                throw new IllegalArgumentException("Este é o único gerente ativo. Cadastre outro gerente antes de excluí-lo.");
+            }
+            dao.remover(c, idFuncionario, agora, impossivel);
+            return null;
+        });
+    }
+
+    /**
+     * O funcionário logado ainda pode usar o sistema? false = foi desativado ou excluído em outro
+     * computador (a tela volta para o login). Não exige gerente.
+     */
+    public static boolean logadoAindaPodeEntrar() {
+        int id = Contexto.idFuncionario();
+        return Transacao.consultar(c -> new FuncionarioDAO().podeEntrar(c, id));
     }
 
     // ---------------------------------------------------------------- regras compartilhadas
@@ -116,6 +161,9 @@ public class FuncionariosModel {
     public static void validar(String login, String nome, String cargo) {
         if (!login.matches("[a-z0-9._-]{3,50}")) {
             throw new IllegalArgumentException("Login inválido: use de 3 a 50 letras minúsculas, números, ponto, _ ou - (sem espaços e sem acento).");
+        }
+        if (login.startsWith("removido-")) {
+            throw new IllegalArgumentException("Logins que começam com \"removido-\" são do sistema (funcionários excluídos). Escolha outro.");
         }
         if (nome == null || nome.isBlank() || nome.trim().length() > 100) {
             throw new IllegalArgumentException("Informe o nome (até 100 caracteres).");

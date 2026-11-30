@@ -109,6 +109,17 @@ public class ClienteDAO {
         }
     }
 
+    /**
+     * Trava o cliente (FOR UPDATE) e diz se ainda está ativo. Serializa, entre computadores, as ações que
+     * dependem do cliente (abrir sessão, entrar como jogador, reservar, assinar, remover dados).
+     */
+    public boolean travarAtivo(Connection c, int idCliente) throws SQLException {
+        try (PreparedStatement ps = Sql.preparar(c, "SELECT ativo FROM cliente WHERE id_cliente = ? FOR UPDATE", idCliente);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() && rs.getInt(1) == 1;
+        }
+    }
+
     /** O cliente está jogando agora (titular ou jogador em sessão sem fim)? */
     public boolean emSessaoAberta(Connection c, int idCliente) throws SQLException {
         return Sql.contar(c, "SELECT COUNT(*) FROM participante_sessao AS ps INNER JOIN sessao AS s "

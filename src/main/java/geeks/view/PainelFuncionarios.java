@@ -24,6 +24,7 @@ public class PainelFuncionarios extends PainelPagina {
     private ActionListener listenerSenha;
     private ActionListener listenerDesativar;
     private ActionListener listenerReativar;
+    private ActionListener listenerExcluir;
 
     public PainelFuncionarios() {
         super("Funcionários");
@@ -35,7 +36,8 @@ public class PainelFuncionarios extends PainelPagina {
         JPanel aviso = Componentes.transparente(new BorderLayout());
         aviso.setBorder(new EmptyBorder(0, 0, 18, 0));
         aviso.add(Componentes.rotulo("<html>Só quem está ativo consegue entrar no sistema. Gerentes também veem o faturamento "
-                + "e esta tela. Desativar não apaga: o histórico continua com o nome do funcionário.</html>",
+                + "e esta tela. Desativar é temporário (pode reativar). Excluir é para quem não trabalha mais na loja: "
+                + "some da lista e não volta. Nos dois casos o histórico continua com o nome do funcionário.</html>",
                 Font.PLAIN, 15, Tema.CINZA), BorderLayout.CENTER);
 
         JPanel envoltorio = Componentes.transparente(new BorderLayout());
@@ -105,6 +107,15 @@ public class PainelFuncionarios extends PainelPagina {
             }
             acoes.add(reativar);
         }
+        if (!euMesmo) {
+            BotaoGeeks excluir = new BotaoGeeks("Excluir", null, BotaoGeeks.Estilo.LINK);
+            excluir.setActionCommand(String.valueOf(f.getId()));
+            excluir.setToolTipText("Não trabalha mais na loja: some da lista e não pode ser reativado.");
+            if (listenerExcluir != null) {
+                excluir.addActionListener(listenerExcluir);
+            }
+            acoes.add(excluir);
+        }
         linha.add(acoes, BorderLayout.EAST);
         linha.ativarHover();
         return linha;
@@ -127,5 +138,10 @@ public class PainelFuncionarios extends PainelPagina {
     /** O actionCommand do evento é o id do funcionário. */
     public void addListenerReativar(ActionListener l) {
         this.listenerReativar = l;
+    }
+
+    /** O actionCommand do evento é o id do funcionário. */
+    public void addListenerExcluir(ActionListener l) {
+        this.listenerExcluir = l;
     }
 }

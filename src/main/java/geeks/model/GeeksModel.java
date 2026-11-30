@@ -167,6 +167,7 @@ public class GeeksModel {
         LocalDateTime agora = Relogio.agora().truncatedTo(ChronoUnit.SECONDS);
         int idSessao = Transacao.executar(c -> {
             travarUtilizavel(c, dispositivo.getIdEquipamento());
+            travarCliente(c, cliente);
             if (sessaoDAO.clienteEmSessaoAtiva(c, cliente.getIdCliente())) {
                 throw new RegraNegocioException(cliente.getNome() + " já está em uma sessão ativa.");
             }
@@ -208,6 +209,7 @@ public class GeeksModel {
         int id = idNumerico(idSessao, "S");
         Transacao.executar(c -> {
             SessaoDAO.Linha s = sessaoDAO.travarAtiva(c, id);
+            travarCliente(c, cliente);
             if (sessaoDAO.clienteEmSessaoAtiva(c, cliente.getIdCliente())) {
                 throw new RegraNegocioException(cliente.getNome() + " já está em uma sessão ativa.");
             }
@@ -222,6 +224,18 @@ public class GeeksModel {
     }
 
     /** Trava o equipamento e recusa se estiver em manutenção (a tela pode estar desatualizada). */
+    /**
+     * Trava o cliente e recusa se ele foi removido (LGPD) em outro computador. A trava faz dois
+     * computadores não colocarem o mesmo cliente em duas sessões ao mesmo tempo.
+     * Ordem das travas: equipamento/sessão primeiro, cliente depois (sempre igual, sem deadlock).
+     */
+    private void travarCliente(Connection c, Cliente cliente) throws SQLException {
+        if (!clienteDAO.travarAtivo(c, cliente.getIdCliente())) {
+            throw new RegraNegocioException("O cadastro de " + cliente.getNome() + " não está mais ativo (os dados "
+                    + "podem ter sido removidos em outro computador). Atualize a tela.");
+        }
+    }
+
     private void travarUtilizavel(Connection c, int idEquipamento) throws SQLException {
         if ("INDISPONIVEL".equals(equipamentoDAO.statusTravando(c, idEquipamento))) {
             Dispositivo d = dispositivoPorId.get(idEquipamento);
@@ -594,6 +608,7 @@ public class GeeksModel {
         Integer idFuncionario = formaEntrada == null ? null : Contexto.idFuncionario();
         int id = Transacao.executar(c -> {
             travarUtilizavel(c, dispositivo.getIdEquipamento());
+            travarCliente(c, cliente);
             verificarConflito(c, dispositivo, 0, dataHora, fim, agora, ignorarAviso);
             int r = reservaDAO.inserir(c, dataHora, fim, valor, Regras.PERCENTUAL_ENTRADA, entrada,
                     cliente.getIdCliente(), dispositivo.getIdEquipamento());

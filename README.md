@@ -173,7 +173,7 @@ powershell -ExecutionPolicy Bypass -File db\backup\agendar_backup.ps1      # tod
       tools/                        ConfigurarLoja (assistente da loja), CriarUsuario, CarregarSeedDev
     instalador/                     gerar_instalador.ps1 (jpackage + WiX -> .exe)
     src/main/resources/
-      db/migration/                 V1..V8 (Flyway) — migration aplicada NUNCA é editada; mudança = nova V9...
+      db/migration/                 V1..V9 (Flyway) — migration aplicada NUNCA é editada; mudança = nova V10...
       img/                          logos
     src/test/java/                  JUnit 5
 
@@ -259,6 +259,15 @@ powershell -ExecutionPolicy Bypass -File db\backup\agendar_backup.ps1      # tod
 | LGPD | o gerente pode **remover os dados pessoais** de um cliente (ficha do cliente > "Remover dados pessoais (LGPD)", digitando o nome para confirmar). O cadastro vira "Cliente removido #id" sem CPF, telefone e responsável; reservas ativas são canceladas, o Clube é cancelado (estorno, se houver, pelo Caixa) e o crédito é zerado. Sessões, pagamentos e estornos ficam (o faturamento fecha igual) e o CPF fica livre para um novo cadastro. Não remove quem está numa sessão. Migration V8 |
 | Segurança | hash falso do login com o mesmo custo dos reais; propriedades `-Dgeeks.*` inválidas usam o padrão (com aviso no log); `geeks_app` sem `DELETE` (V8) |
 | Código | `ClienteService`, `ClubeService` e `Cpf`; `RegraNegocioException` (regra) separada de `ErroBanco` (infraestrutura); status em enums; `Relogio` para testar datas |
+
+### Funcionários e regras (versão 1.0.9)
+
+| Onde | O que mudou |
+|---|---|
+| **Funcionários** (só gerente) | botão **Excluir** para quem não trabalha mais na loja: não entra mais, some da lista, não pode ser reativado e o login fica livre para outra pessoa. As sessões e pagamentos que ele registrou continuam com o nome dele. Ninguém exclui a si mesmo e sempre sobra um gerente ativo (migration V9). **Desativar** continua existindo para afastamento temporário |
+| Acesso | funcionário desativado ou excluído em outro computador volta para a tela de login em até 30 segundos |
+| Clientes | abrir sessão, entrar como jogador, reservar e assinar travam o cliente no banco: dois computadores não colocam a mesma pessoa em duas sessões, e cliente com dados removidos em outro computador é recusado |
+| Login | logins começando com `removido-` são reservados para funcionários excluídos |
 
 ## Decisões a confirmar com a loja
 

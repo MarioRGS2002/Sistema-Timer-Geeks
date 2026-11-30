@@ -62,6 +62,9 @@ public class ClubeService {
         Transacao.executar(c -> {
             PlanoClube clube = equipamentoDAO.planoClube(c).orElseThrow(() -> new RegraNegocioException(
                     "O plano \"Clube Geeks\" não está cadastrado no banco. Avise o gerente."));
+            if (!clienteDAO.travarAtivo(c, cliente.getIdCliente())) {
+                throw new RegraNegocioException("O cadastro de " + cliente.getNome() + " não está mais ativo. Atualize a tela.");
+            }
             Optional<Integer> ativa = assinaturaDAO.ativaParaAtualizar(c, cliente.getIdCliente());
             int idAssinatura;
             if (ativa.isPresent()) {

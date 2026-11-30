@@ -415,10 +415,24 @@ public class GeeksController {
                 + "contando normalmente.", "Sair", false)) {
             return;
         }
+        voltarAoLogin();
+    }
+
+    private void voltarAoLogin() {
         timer.stop();
+        atrasoBusca.stop();
         Contexto.sair();
         view.dispose();
         new LoginController();
+    }
+
+    /** O funcionário foi desativado ou excluído em outro computador: avisa e volta para o login. */
+    private void acessoEncerrado() {
+        if (!view.isDisplayable()) {
+            return;
+        }
+        voltarAoLogin();
+        Dialogos.info(null, "Seu acesso foi desativado pelo gerente. Entre com outro usuário.");
     }
 
     /**
@@ -480,6 +494,25 @@ public class GeeksController {
         painel.addListenerTrocarSenha(e -> trocarSenha(Integer.parseInt(e.getActionCommand())));
         painel.addListenerDesativar(e -> desativarFuncionario(Integer.parseInt(e.getActionCommand())));
         painel.addListenerReativar(e -> reativarFuncionario(Integer.parseInt(e.getActionCommand())));
+        painel.addListenerExcluir(e -> excluirFuncionario(Integer.parseInt(e.getActionCommand())));
+    }
+
+    private void excluirFuncionario(int id) {
+        Funcionario f = funcionarioPorId(id);
+        if (f == null || !Dialogos.confirmar(view, "Excluir funcionário",
+                "Excluir " + f.getNome() + " (login \"" + f.getLogin() + "\")? Use para quem não trabalha mais na loja: "
+                        + "ele não entra mais, sai da lista e não pode ser reativado (para voltar, cadastre de novo). "
+                        + "As sessões e pagamentos que ele registrou continuam no histórico com o nome dele.",
+                "Excluir", true)) {
+            return;
+        }
+        try {
+            funcionarios.excluir(id);
+            atualizarFuncionarios();
+            Dialogos.sucesso(view, f.getNome() + " foi excluído. O login \"" + f.getLogin() + "\" ficou livre.");
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            Dialogos.erro(view, ex.getMessage());
+        }
     }
 
     private void atualizarFuncionarios() {
@@ -551,7 +584,7 @@ public class GeeksController {
     }
 
     // As atualizações das listas consultam o banco na thread de fundo (Fundo) e só mexem na tela na EDT.
-    private record Resumo(List<Sessao> ativas, BigDecimal faturamentoHoje, int reservasVencidas) {
+    private record Resumo(List<Sessao> ativas, BigDecimal faturamentoHoje, int reservasVencidas, boolean acessoAtivo) {
     }
 
     private record Agenda(YearMonth mes, LocalDate dia, java.util.Set<LocalDate> dias, List<Reserva> reservas) {
@@ -566,12 +599,19 @@ public class GeeksController {
 
     private void atualizarSessoes() {
         fundoSessoes.pedir(() -> {
+            if (!FuncionariosModel.logadoAindaPodeEntrar()) {
+                return new Resumo(List.of(), BigDecimal.ZERO, 0, false);
+            }
             model.recarregarDispositivosSePreciso();
             int vencidas = model.marcarReservasVencidas(); // reserva que acabou sem o cliente vir: não compareceu
             List<Sessao> ativas = model.getSessoesAtivas();
             // o total recebido no dia é informação do gerente (o atendente não vê)
-            return new Resumo(ativas, gerente ? model.getFaturamentoHoje() : BigDecimal.ZERO, vencidas);
+            return new Resumo(ativas, gerente ? model.getFaturamentoHoje() : BigDecimal.ZERO, vencidas, true);
         }, r -> {
+            if (!r.acessoAtivo()) {
+                acessoEncerrado();
+                return;
+            }
             view.getPainelSessoes().atualizarSessoes(r.ativas());
             view.getPainelSessoes().atualizarResumo(r.ativas().size(), r.faturamentoHoje());
             if (r.reservasVencidas() > 0) {
