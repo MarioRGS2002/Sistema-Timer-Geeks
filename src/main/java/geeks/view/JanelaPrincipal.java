@@ -27,7 +27,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /** Janela principal: menu lateral com o logo da Geeks e as telas do sistema. */
@@ -174,7 +173,8 @@ public class JanelaPrincipal extends JFrame {
         Runnable atualizar = () -> {
             LocalDateTime agora = LocalDateTime.now();
             hora.setText(agora.format(DateTimeFormatter.ofPattern("HH:mm")));
-            String d = agora.format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMM", new Locale("pt", "BR")));
+            String d = geeks.model.Textos.maiuscula(geeks.model.Textos.dia(agora.getDayOfWeek())) + ", " + agora.getDayOfMonth()
+                    + " de " + geeks.model.Textos.mesCurto(agora.getMonth());
             data.setText(Character.toUpperCase(d.charAt(0)) + d.substring(1));
         };
         atualizar.run();

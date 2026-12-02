@@ -62,6 +62,16 @@ final class EstiloCampo {
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         int w = campo.getWidth(), h = campo.getHeight();
+        if (!campo.isEnabled()) {
+            // desabilitado (ex.: "Sem CPF" marcado): fundo mais apagado e borda tracejada
+            g.setColor(new Color(0x111111));
+            g.fillRoundRect(0, 0, w, h, 16, 16);
+            g.setColor(new Color(0x3A3A3A));
+            g.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10f, new float[]{5f, 5f}, 0f));
+            g.drawRoundRect(1, 1, w - 3, h - 3, 16, 16);
+            g.dispose();
+            return;
+        }
         g.setColor(Tema.CAMPO);
         g.fillRoundRect(0, 0, w, h, 16, 16);
         if (foco > 0) {
@@ -83,9 +93,9 @@ final class EstiloCampo {
         if (campo.getDocument().getLength() == 0 && !campo.isFocusOwner()) {
             Graphics2D g = (Graphics2D) g0.create();
             g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            g.setColor(new Color(0x777777));
-            g.setFont(campo.getFont());
-            g.drawString(dica, campo.getInsets().left,
+            g.setColor(campo.isEnabled() ? new Color(0x777777) : new Color(0x5A5A5A));
+            g.setFont(campo.isEnabled() ? campo.getFont() : campo.getFont().deriveFont(Font.ITALIC));
+            g.drawString(campo.isEnabled() ? dica : "Não informado", campo.getInsets().left,
                     (campo.getHeight() + g.getFontMetrics().getAscent() - g.getFontMetrics().getDescent()) / 2);
             g.dispose();
         }

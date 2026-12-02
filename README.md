@@ -173,7 +173,7 @@ powershell -ExecutionPolicy Bypass -File db\backup\agendar_backup.ps1      # tod
       tools/                        ConfigurarLoja (assistente da loja), CriarUsuario, CarregarSeedDev
     instalador/                     gerar_instalador.ps1 (jpackage + WiX -> .exe)
     src/main/resources/
-      db/migration/                 V1..V9 (Flyway) — migration aplicada NUNCA é editada; mudança = nova V10...
+      db/migration/                 V1..V10 (Flyway) — migration aplicada NUNCA é editada; mudança = nova V11...
       img/                          logos
     src/test/java/                  JUnit 5
 
@@ -259,6 +259,15 @@ powershell -ExecutionPolicy Bypass -File db\backup\agendar_backup.ps1      # tod
 | LGPD | o gerente pode **remover os dados pessoais** de um cliente (ficha do cliente > "Remover dados pessoais (LGPD)", digitando o nome para confirmar). O cadastro vira "Cliente removido #id" sem CPF, telefone e responsável; reservas ativas são canceladas, o Clube é cancelado (estorno, se houver, pelo Caixa) e o crédito é zerado. Sessões, pagamentos e estornos ficam (o faturamento fecha igual) e o CPF fica livre para um novo cadastro. Não remove quem está numa sessão. Migration V8 |
 | Segurança | hash falso do login com o mesmo custo dos reais; propriedades `-Dgeeks.*` inválidas usam o padrão (com aviso no log); `geeks_app` sem `DELETE` (V8) |
 | Código | `ClienteService`, `ClubeService` e `Cpf`; `RegraNegocioException` (regra) separada de `ErroBanco` (infraestrutura); status em enums; `Relogio` para testar datas |
+
+### Gráficos, histórico de preços e cadastro sem CPF (versão 1.1.0)
+
+| Onde | O que mudou |
+|---|---|
+| **Faturamento** | o gráfico ganhou abas: **Faturamento** (barras), **Uso das máquinas** (horas de uso das máquinas mais usadas), **Horários de pico** (sessões e jogadores por hora do dia) e **Clientes** (clientes atendidos e sessões dos mais frequentes), todos de linhas, no mesmo período (dia, semana ou mês) e com o valor de cada linha ao passar o mouse. As listas de baixo continuam |
+| **Loja** | **Histórico de preços**: gráfico de linhas (em degraus) do valor da hora de cada tipo ou da mensalidade do Clube, por mês ou por ano, com navegação de período, e o **registro de mudanças** (de quanto para quanto, quando e quem). Cada "Salvar preços" grava só o que mudou (migration V10). O histórico começa no dia da atualização |
+| **Cadastro** | opção **Sem CPF** para o cliente e para o responsável (o campo fica apagado com "Não informado"). Vários clientes podem ficar sem CPF; a busca por nome continua achando. Na edição, o responsável também pode ficar sem CPF |
+| Datas e valores | sempre em português (antes, no sistema instalado, apareciam "Wed", "Dec" e "R$ 0.00"); o gráfico sem faturamento não repete mais "R$ 0" no eixo |
 
 ### Funcionários e regras (versão 1.0.9)
 

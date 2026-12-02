@@ -15,7 +15,6 @@ import java.awt.event.ActionListener;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -57,7 +56,7 @@ public class PainelCaixa extends PainelPagina {
     }
 
     public void atualizar(CaixaModel.Dia dia, boolean podeAvancar) {
-        String d = dia.dia.format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", new Locale("pt", "BR")));
+        String d = geeks.model.Textos.dataExtenso(dia.dia);
         lbDia.setText(Character.toUpperCase(d.charAt(0)) + d.substring(1) + (dia.dia.equals(LocalDate.now()) ? "  (hoje)" : ""));
         btProximo.setEnabled(podeAvancar);
 

@@ -21,6 +21,8 @@ public class PainelCadastro extends PainelPagina {
     private final CampoGeeks campoCpfResponsavel = new CampoGeeks("000.000.000-00");
     private final CampoGeeks campoTelefoneResponsavel = new CampoGeeks("(00) 00000-0000");
     private final CaixaMarcacao chkPlano = new CaixaMarcacao("Assinar o Clube Geeks depois de salvar");
+    private final CaixaMarcacao chkSemCpf = CampoSemCpf.caixa();
+    private final CaixaMarcacao chkRespSemCpf = CampoSemCpf.caixa();
     private final BotaoGeeks btSalvar = new BotaoGeeks("Salvar cadastro", Icone.Tipo.CHECK, BotaoGeeks.Estilo.PREENCHIDO);
     private final BotaoGeeks btLimpar = new BotaoGeeks("Limpar campos", null, BotaoGeeks.Estilo.CONTORNO);
 
@@ -39,10 +41,10 @@ public class PainelCadastro extends PainelPagina {
         JPanel campos = Componentes.transparente(new GridLayout(0, 1, 0, 12));
         campos.add(comRotulo("Nome", campoNome));
         campos.add(dupla(comRotulo("Data de nascimento", campoNascimento), comRotulo("Telefone", campoTelefone)));
-        campos.add(comRotulo("CPF", campoCpf));
+        campos.add(CampoSemCpf.montar("CPF", campoCpf, chkSemCpf));
         campos.add(dupla(comRotulo("Responsável (se menor de 18)", campoResponsavel),
                 comRotulo("Parentesco", campoParentesco)));
-        campos.add(dupla(comRotulo("CPF do responsável", campoCpfResponsavel),
+        campos.add(dupla(CampoSemCpf.montar("CPF do responsável", campoCpfResponsavel, chkRespSemCpf),
                 comRotulo("Telefone do responsável", campoTelefoneResponsavel)));
         JPanel envoltorio = Componentes.transparente(new BorderLayout());
         envoltorio.add(campos, BorderLayout.NORTH);
@@ -133,6 +135,16 @@ public class PainelCadastro extends PainelPagina {
         return chkPlano.isSelected();
     }
 
+    /** "Sem CPF" marcado no CPF do cliente. */
+    public boolean isSemCpf() {
+        return chkSemCpf.isSelected();
+    }
+
+    /** "Sem CPF" marcado no CPF do responsável. */
+    public boolean isResponsavelSemCpf() {
+        return chkRespSemCpf.isSelected();
+    }
+
     public void limparCampos() {
         campoNome.setText("");
         campoNascimento.setText("");
@@ -143,6 +155,8 @@ public class PainelCadastro extends PainelPagina {
         campoCpfResponsavel.setText("");
         campoTelefoneResponsavel.setText("");
         chkPlano.setSelected(false);
+        CampoSemCpf.desmarcar(chkSemCpf, campoCpf);
+        CampoSemCpf.desmarcar(chkRespSemCpf, campoCpfResponsavel);
     }
 
     public void addListenerSalvar(ActionListener l) {

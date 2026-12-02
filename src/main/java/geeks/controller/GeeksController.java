@@ -213,6 +213,7 @@ public class GeeksController {
         boolean periodoAtual = periodoFaturamento.inicio(referenciaFaturamento).equals(periodoFaturamento.inicio(hoje));
         view.getPainelFaturamento().atualizar(serie, podeAvancar, periodoAtual);
         view.getPainelFaturamento().atualizarRelatorios(relatorios.periodo(periodoFaturamento, referenciaFaturamento));
+        view.getPainelFaturamento().atualizarGraficos(relatorios.graficos(periodoFaturamento, referenciaFaturamento));
     }
 
     // ---------- Caixa e estorno (somente gerente) ----------
@@ -268,6 +269,7 @@ public class GeeksController {
 
     private void ligarLoja() {
         var p = view.getPainelLoja();
+        ligarHistoricoPrecos();
         p.addListenerSalvarPrecos(e -> salvarPrecos());
         p.addListenerAdicionar(e -> {
             try {
@@ -301,6 +303,39 @@ public class GeeksController {
     private void atualizarLoja() {
         view.getPainelLoja().atualizarPrecos(loja.precos());
         view.getPainelLoja().atualizarEquipamentos(loja.equipamentos(), loja.tipos());
+        atualizarHistoricoPrecos();
+    }
+
+    /** Data de referência do histórico de preços (o mês ou o ano mostrado). */
+    private LocalDate referenciaPrecos = Relogio.hoje();
+
+    private void ligarHistoricoPrecos() {
+        var p = view.getPainelLoja();
+        p.addListenerHistorico(this::atualizarHistoricoPrecos);
+        p.addListenerPrecoAnterior(e -> {
+            referenciaPrecos = p.getPeriodoPreco().deslocar(referenciaPrecos, -1);
+            atualizarHistoricoPrecos();
+        });
+        p.addListenerPrecoProximo(e -> {
+            referenciaPrecos = p.getPeriodoPreco().deslocar(referenciaPrecos, 1);
+            atualizarHistoricoPrecos();
+        });
+        p.addListenerPrecoHoje(e -> {
+            referenciaPrecos = Relogio.hoje();
+            atualizarHistoricoPrecos();
+        });
+    }
+
+    private void atualizarHistoricoPrecos() {
+        var p = view.getPainelLoja();
+        geeks.model.PeriodoPreco periodo = p.getPeriodoPreco();
+        LocalDate hoje = Relogio.hoje();
+        if (periodo.inicio(referenciaPrecos).isAfter(hoje)) {
+            referenciaPrecos = hoje; // ex.: trocou de Ano para Mês num período futuro
+        }
+        boolean podeAvancar = !periodo.fim(referenciaPrecos).isAfter(hoje);
+        boolean atual = periodo.inicio(referenciaPrecos).equals(periodo.inicio(hoje));
+        p.atualizarHistorico(loja.historico(periodo, referenciaPrecos, p.isHistoricoMensalidade()), podeAvancar, atual);
     }
 
     private void depoisDeMudarEquipamentos() {
@@ -363,12 +398,12 @@ public class GeeksController {
             valores = form.getValores();
             try {
                 Cliente c = model.atualizarCliente(idCliente, valores[0], valores[1], valores[2], valores[3], valores[5],
-                        valores[6], valores[4]);
+                        form.isResponsavelSemCpf(), valores[6], valores[4]);
                 atualizarHistorico();
                 atualizarSessoes();
                 Dialogos.sucesso(view, "Cadastro de " + c.getNome() + " atualizado.");
                 return;
-            } catch (IllegalArgumentException ex) {
+            } catch (IllegalArgumentException | IllegalStateException ex) {
                 Dialogos.erro(view, ex.getMessage()); // volta para o formulário com o que foi digitado
             }
         }
@@ -913,8 +948,9 @@ public class GeeksController {
     private void salvarCadastro() {
         try {
             var p = view.getPainelCadastro();
-            Cliente novo = model.cadastrarCliente(p.getNome(), p.getNascimento(), p.getTelefone(), p.getCpf(),
-                    p.getResponsavel(), p.getCpfResponsavel(), p.getTelefoneResponsavel(), p.getParentesco());
+            Cliente novo = model.cadastrarCliente(p.getNome(), p.getNascimento(), p.getTelefone(), p.getCpf(), p.isSemCpf(),
+                    p.getResponsavel(), p.getCpfResponsavel(), p.isResponsavelSemCpf(), p.getTelefoneResponsavel(),
+                    p.getParentesco());
             boolean escolherPlano = view.getPainelCadastro().isEscolherPlano();
             view.getPainelCadastro().limparCampos();
             Dialogos.sucesso(view, "Cliente " + novo.getNome() + " cadastrado com sucesso!");

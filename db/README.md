@@ -24,12 +24,13 @@ A estrutura é criada pelas migrations em `src/main/resources/db/migration`, apl
 | V7 `jogadores_da_sessao` | `participante_sessao.titular`: quem paga a sessão (1) e os acompanhantes (0) |
 | V8 `anonimizar_cliente` | `cliente.anonimizado_em` (LGPD: dados pessoais removidos pelo gerente); `responsavel.cpf` aceita NULL; revoga o `DELETE` em `reserva` (cancelar é UPDATE) |
 | V9 `excluir_funcionario` | `funcionario.removido_em`: funcionário excluído (não trabalha mais na loja); login liberado, nome fica no histórico |
+| V10 `historico_precos` | tabela `historico_preco`: cada mudança de preço (valor da hora ou mensalidade do Clube), quando e quem mudou; os preços do dia da atualização entram como ponto de partida |
 
 Coluna sem uso no sistema hoje (mantida, apagar exige migration): `sessao.limite_reserva` (hora combinada para uma
 sessão ABERTA acabar; a tela usa tempo FECHADO no lugar).
 
 Regras:
-- **Nunca edite uma migration já aplicada** (o Flyway recusa: `validateOnMigrate`). Mudança de estrutura = novo arquivo `V10__descricao.sql` (próxima versão livre).
+- **Nunca edite uma migration já aplicada** (o Flyway recusa: `validateOnMigrate`). Mudança de estrutura = novo arquivo `V11__descricao.sql` (próxima versão livre).
 - `flyway clean` está desligado (`cleanDisabled`).
 - Migrations rodam com o `geeks_migrator`; o sistema usa o `geeks_app`.
 

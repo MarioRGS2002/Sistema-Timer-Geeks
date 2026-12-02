@@ -1,23 +1,21 @@
 package geeks.view;
 
+import geeks.model.Textos;
+
 import java.math.BigDecimal;
-import java.text.NumberFormat;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
-import java.time.format.TextStyle;
-import java.util.Locale;
 
+/** Formatação para a tela, sempre em português (não depende dos dados de idioma do Java). */
 public final class Formatador {
-    private static final Locale BR = new Locale("pt", "BR");
-
     private Formatador() {
     }
 
     public static String moeda(BigDecimal valor) {
-        return NumberFormat.getCurrencyInstance(BR).format(valor).replace('\u00A0', ' ');
+        return Textos.moeda(valor);
     }
 
     public static String duracao(Duration d) {
@@ -31,20 +29,20 @@ public final class Formatador {
         return c.substring(0, 3) + "." + c.substring(3, 6) + "." + c.substring(6, 9) + "-" + c.substring(9);
     }
 
+    /** "CPF 111.444.777-35" ou "Sem CPF" (cliente cadastrado sem CPF). */
+    public static String rotuloCpf(String c) {
+        return c == null || c.isBlank() ? "Sem CPF" : "CPF " + cpf(c);
+    }
+
     public static String dataHora(LocalDateTime d) {
         return d.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"));
     }
 
     public static String dataExtenso(LocalDate d) {
-        String dia = d.getDayOfWeek().getDisplayName(TextStyle.FULL, BR);
-        return maiuscula(dia) + ", " + d.getDayOfMonth() + " de " + d.getMonth().getDisplayName(TextStyle.FULL, BR);
+        return Textos.dataExtenso(d);
     }
 
     public static String mes(YearMonth m) {
-        return maiuscula(m.getMonth().getDisplayName(TextStyle.FULL, BR)) + " " + m.getYear();
-    }
-
-    private static String maiuscula(String s) {
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
+        return Textos.maiuscula(Textos.mes(m.getMonth())) + " " + m.getYear();
     }
 }

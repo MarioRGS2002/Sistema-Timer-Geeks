@@ -169,7 +169,7 @@ public class PainelClube extends PainelPagina {
         info.add(new Componentes.BlocoIcone(Icone.Tipo.USUARIO_MAIS, Tema.AMARELO, Tema.FUNDO, 60, true), BorderLayout.WEST);
         JPanel textos = Componentes.transparente(new GridLayout(3, 1, 0, 2));
         textos.add(Componentes.rotulo(c.getNome(), Font.BOLD, 20, Tema.BRANCO));
-        textos.add(Componentes.rotulo("CPF " + Formatador.cpf(c.getCpf()) + "  |  " + c.getTelefone(), Font.PLAIN, 14, Tema.CINZA));
+        textos.add(Componentes.rotulo(Formatador.rotuloCpf(c.getCpf()) + "  |  " + (c.getTelefone() == null || c.getTelefone().isBlank() ? "sem telefone" : c.getTelefone()), Font.PLAIN, 14, Tema.CINZA));
         JPanel linhaChip = Componentes.transparente(new FlowLayout(FlowLayout.LEFT, 0, 2));
         String chip = assinante
                 ? (clubeAte != null ? "Clube até " + clubeAte.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"))

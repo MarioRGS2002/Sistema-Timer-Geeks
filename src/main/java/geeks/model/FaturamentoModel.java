@@ -6,10 +6,8 @@ import geeks.dados.Transacao;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.format.TextStyle;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -17,7 +15,6 @@ import java.util.Map;
  * Somente o GERENTE pode consultar (checado aqui, no back-end, além da tela).
  */
 public class FaturamentoModel {
-    private static final Locale BR = new Locale("pt", "BR");
     private static final int HORA_ABRE = Regras.HORA_ABRE;
     private static final int HORA_FECHA = Regras.HORA_FECHA;
     private static final String[] DIAS_CURTOS = {"Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"};
@@ -66,7 +63,7 @@ public class FaturamentoModel {
             }
             default: {
                 LocalDate primeiro = periodo.inicio(referencia);
-                titulo = capitalizar(primeiro.getMonth().getDisplayName(TextStyle.FULL, BR)) + " " + primeiro.getYear();
+                titulo = Textos.maiuscula(Textos.mes(primeiro.getMonth())) + " " + primeiro.getYear();
                 Map<LocalDate, BigDecimal> porDia = Transacao.consultar(c ->
                         dao.porDia(c, primeiro.atStartOfDay(), primeiro.plusMonths(1).atStartOfDay()));
                 for (int dia = 1; dia <= primeiro.lengthOfMonth(); dia++) {
@@ -81,14 +78,11 @@ public class FaturamentoModel {
     }
 
     private String nomeDia(LocalDate d) {
-        return capitalizar(d.getDayOfWeek().getDisplayName(TextStyle.FULL, BR)) + ", " + d.getDayOfMonth();
+        return Textos.maiuscula(Textos.dia(d.getDayOfWeek())) + ", " + d.getDayOfMonth();
     }
 
     private String nomeMes(LocalDate d) {
-        return d.getMonth().getDisplayName(TextStyle.FULL, BR);
+        return Textos.mes(d.getMonth());
     }
 
-    private String capitalizar(String s) {
-        return Character.toUpperCase(s.charAt(0)) + s.substring(1);
-    }
 }

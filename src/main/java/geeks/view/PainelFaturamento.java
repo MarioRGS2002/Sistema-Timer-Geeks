@@ -29,6 +29,21 @@ public class PainelFaturamento extends PainelPagina {
     private SerieFaturamento ultima;
     private final JPanel relatorios = Componentes.transparente(new GridLayout(1, 3, 16, 0));
 
+    // abas do gráfico: faturamento (barras) e os gráficos de linhas do mesmo período
+    private static final String[] ABAS = {"Faturamento", "Uso das máquinas", "Horários de pico", "Clientes"};
+    private static final String[] EXPLICACOES = {
+            "Quanto entrou em cada parte do período (descontados os estornos).",
+            "Horas de uso das máquinas mais usadas no período (sessões encerradas).",
+            "Em que hora do dia as sessões começam: sessões e jogadores somados no período.",
+            "Clientes diferentes atendidos e quantas sessões os mais frequentes fizeram no período."};
+    private final SeletorOpcoes abas = new SeletorOpcoes(java.util.List.of(ABAS), 0);
+    private final java.awt.CardLayout cartas = new java.awt.CardLayout();
+    private final JPanel areaGrafico = Componentes.transparente(cartas);
+    private final GraficoLinhas graficoUso = new GraficoLinhas();
+    private final GraficoLinhas graficoPico = new GraficoLinhas();
+    private final GraficoLinhas graficoClientes = new GraficoLinhas();
+    private final JLabel lbExplicacao = Componentes.rotulo(EXPLICACOES[0], Font.PLAIN, 13, Tema.CINZA);
+
     public PainelFaturamento() {
         super("Faturamento");
         setLadoDireito(segmento);
@@ -49,16 +64,52 @@ public class PainelFaturamento extends PainelPagina {
         navegacao.add(lbPeriodo, BorderLayout.WEST);
         navegacao.add(botoes, BorderLayout.EAST);
 
+        graficoUso.setMensagemVazio("Nenhuma sessão encerrada neste período.");
+        graficoPico.setMensagemVazio("Nenhuma sessão encerrada neste período.");
+        graficoClientes.setMensagemVazio("Nenhum cliente atendido neste período.");
+        areaGrafico.add(grafico, ABAS[0]);
+        areaGrafico.add(graficoUso, ABAS[1]);
+        areaGrafico.add(graficoPico, ABAS[2]);
+        areaGrafico.add(graficoClientes, ABAS[3]);
+        abas.addListenerSelecao(this::mostrarAba);
+
+        JPanel linhaAbas = Componentes.transparente(new BorderLayout(12, 0));
+        linhaAbas.add(abas, BorderLayout.WEST);
+        linhaAbas.add(lbExplicacao, BorderLayout.CENTER);
+        lbExplicacao.setHorizontalAlignment(javax.swing.SwingConstants.RIGHT);
+        JPanel topoGrafico = Componentes.transparente(new BorderLayout(0, 12));
+        topoGrafico.add(navegacao, BorderLayout.NORTH);
+        topoGrafico.add(linhaAbas, BorderLayout.SOUTH);
+
         CartaoGeeks cartaoGrafico = new CartaoGeeks();
         cartaoGrafico.setLayout(new BorderLayout(0, 8));
         cartaoGrafico.setBorder(new EmptyBorder(16, 22, 12, 18));
-        cartaoGrafico.add(navegacao, BorderLayout.NORTH);
-        cartaoGrafico.add(grafico, BorderLayout.CENTER);
+        cartaoGrafico.add(topoGrafico, BorderLayout.NORTH);
+        cartaoGrafico.add(areaGrafico, BorderLayout.CENTER);
 
         getCorpo().add(resumo, BorderLayout.NORTH);
         getCorpo().add(cartaoGrafico, BorderLayout.CENTER);
         relatorios.setBorder(new EmptyBorder(16, 0, 0, 0));
         getCorpo().add(relatorios, BorderLayout.SOUTH);
+    }
+
+    private void mostrarAba() {
+        int i = Math.max(0, abas.getIndice());
+        cartas.show(areaGrafico, ABAS[i]);
+        lbExplicacao.setText(EXPLICACOES[i]);
+        switch (i) {
+            case 1 -> graficoUso.reanimar();
+            case 2 -> graficoPico.reanimar();
+            case 3 -> graficoClientes.reanimar();
+            default -> grafico.reanimar();
+        }
+    }
+
+    /** Gráficos de linhas do mesmo período do faturamento. */
+    public void atualizarGraficos(geeks.model.RelatoriosModel.Graficos g) {
+        graficoUso.definir(g.usoEquipamentos());
+        graficoPico.definir(g.horariosPico());
+        graficoClientes.definir(g.clientes());
     }
 
     /** Relatórios do mesmo período do gráfico: equipamentos mais usados, horários de pico e clientes frequentes. */
@@ -126,6 +177,9 @@ public class PainelFaturamento extends PainelPagina {
             cartaoTotal.zerar();
             cartaoMedia.zerar();
             atualizar(ultima, btProximo.isEnabled(), !btHoje.isEnabled());
+        }
+        if (abas.getIndice() > 0) {
+            mostrarAba(); // a aba de linhas aberta também se desenha de novo
         }
     }
 

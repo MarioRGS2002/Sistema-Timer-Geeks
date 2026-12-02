@@ -81,6 +81,22 @@ public class GeeksModel {
         return clientes.atualizar(idCliente, nome, nascimentoTxt, telefone, respNome, respCpf, respTelefone, respParentesco);
     }
 
+    /** Cadastro com as opções "Sem CPF" (cliente e responsável). @see ClienteService#cadastrar */
+    public Cliente cadastrarCliente(String nome, String nascimentoTxt, String telefone, String cpf, boolean semCpf,
+                                    String respNome, String respCpf, boolean respSemCpf, String respTelefone,
+                                    String respParentesco) {
+        return clientes.cadastrar(nome, nascimentoTxt, telefone, cpf, semCpf, respNome, respCpf, respSemCpf,
+                respTelefone, respParentesco);
+    }
+
+    /** Edição com a opção "Sem CPF" do responsável. @see ClienteService#atualizar */
+    public Cliente atualizarCliente(int idCliente, String nome, String nascimentoTxt, String telefone,
+                                    String respNome, String respCpf, boolean respSemCpf, String respTelefone,
+                                    String respParentesco) {
+        return clientes.atualizar(idCliente, nome, nascimentoTxt, telefone, respNome, respCpf, respSemCpf,
+                respTelefone, respParentesco);
+    }
+
     static LocalDate lerData(String txt) {
         return ClienteService.lerData(txt);
     }

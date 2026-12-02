@@ -6,6 +6,7 @@ import javax.swing.JComponent;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridLayout;
@@ -63,12 +64,179 @@ public class PainelLoja extends PainelPagina {
         equip.add(novo, BorderLayout.NORTH);
         JPanel envolveLista = Componentes.transparente(new BorderLayout());
         envolveLista.add(listaEquip, BorderLayout.NORTH);
-        equip.add(rolagem(envolveLista), BorderLayout.CENTER);
+        javax.swing.JScrollPane rolaEquip = rolagem(envolveLista);
+        // altura fixa: com muitos equipamentos a lista rola aqui dentro (não empurra o histórico para baixo)
+        rolaEquip.setPreferredSize(new java.awt.Dimension(300, 240));
+        equip.add(rolaEquip, BorderLayout.CENTER);
         campoEquip.addActionListener(e -> btAdicionar.doClick());
 
         corpo.add(precos);
         corpo.add(equip);
-        getCorpo().add(corpo, BorderLayout.CENTER);
+
+        // embaixo: histórico dos preços (gráfico + registro das mudanças); em tela baixa a página rola
+        Preenche pagina = new Preenche();
+        pagina.setLayout(new BorderLayout(0, 20));
+        pagina.add(corpo, BorderLayout.NORTH);
+        pagina.add(criarHistorico(), BorderLayout.CENTER);
+        getCorpo().add(rolagem(pagina), BorderLayout.CENTER);
+    }
+
+    // ------------------------------------------------------------------ histórico de preços
+
+    private final GraficoLinhas graficoPrecos = new GraficoLinhas();
+    private final JPanel listaMudancas = Componentes.transparente(new GridLayout(0, 1, 0, 8));
+    private final javax.swing.JLabel lbPeriodoPreco = Componentes.rotulo(" ", Font.BOLD, 18, Tema.BRANCO);
+    private final SeletorOpcoes escolhaPreco = new SeletorOpcoes(List.of("Preço por hora", "Mensalidade do Clube"), 0);
+    private final SeletorOpcoes escolhaPeriodo = new SeletorOpcoes(List.of("Mês", "Ano"), 1);
+    private final BotaoGeeks btPrecoAnterior = new BotaoGeeks("<", null, BotaoGeeks.Estilo.CONTORNO);
+    private final BotaoGeeks btPrecoProximo = new BotaoGeeks(">", null, BotaoGeeks.Estilo.CONTORNO);
+    private final BotaoGeeks btPrecoHoje = new BotaoGeeks("Hoje", null, BotaoGeeks.Estilo.LINK);
+
+    private JComponent criarHistorico() {
+        CartaoGeeks c = new CartaoGeeks();
+        c.setLayout(new BorderLayout(0, 12));
+        c.setBorder(new EmptyBorder(18, 22, 16, 22));
+
+        lbPeriodoPreco.setIcon(new Icone(Icone.Tipo.CALENDARIO, 20, Tema.AMARELO));
+        lbPeriodoPreco.setIconTextGap(10);
+        JPanel titulo = Componentes.transparente(new FlowLayout(FlowLayout.LEFT, 16, 0));
+        titulo.add(Componentes.rotuloIcone("Histórico de preços", Icone.Tipo.MOEDA, Tema.BRANCO, 22));
+        titulo.add(lbPeriodoPreco);
+        JPanel navegacao = Componentes.transparente(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        navegacao.add(escolhaPeriodo);
+        navegacao.add(btPrecoHoje);
+        navegacao.add(btPrecoAnterior);
+        navegacao.add(btPrecoProximo);
+        JPanel cabecalho = Componentes.transparente(new BorderLayout(0, 10));
+        JPanel linha1 = Componentes.transparente(new BorderLayout());
+        linha1.add(titulo, BorderLayout.WEST);
+        linha1.add(navegacao, BorderLayout.EAST);
+        cabecalho.add(linha1, BorderLayout.NORTH);
+        cabecalho.add(escolhaPreco, BorderLayout.SOUTH);
+        c.add(cabecalho, BorderLayout.NORTH);
+
+        graficoPrecos.setDegrau(true);
+        graficoPrecos.setMensagemVazio("Sem preços registrados neste período.");
+        graficoPrecos.setPreferredSize(new java.awt.Dimension(600, 300));
+
+        JPanel registro = Componentes.transparente(new BorderLayout(0, 8));
+        registro.add(Componentes.rotuloIcone("Registro de mudanças", Icone.Tipo.LISTA, Tema.AMARELO, 15), BorderLayout.NORTH);
+        JPanel envolve = Componentes.transparente(new BorderLayout());
+        envolve.add(listaMudancas, BorderLayout.NORTH);
+        registro.add(rolagem(envolve), BorderLayout.CENTER);
+        registro.setPreferredSize(new java.awt.Dimension(380, 300));
+
+        JPanel meio = Componentes.transparente(new BorderLayout(22, 0));
+        meio.add(graficoPrecos, BorderLayout.CENTER);
+        meio.add(registro, BorderLayout.EAST);
+        c.add(meio, BorderLayout.CENTER);
+        c.setMinimumSize(new java.awt.Dimension(400, 340));
+        c.setPreferredSize(new java.awt.Dimension(800, 360));
+        return c;
+    }
+
+    /**
+     * Mostra o histórico.
+     * @param podeAvancar  false quando o próximo período está no futuro
+     * @param periodoAtual true quando o período mostrado contém hoje
+     */
+    public void atualizarHistorico(LojaModel.HistoricoPrecos h, boolean podeAvancar, boolean periodoAtual) {
+        lbPeriodoPreco.setText(h.titulo());
+        btPrecoProximo.setEnabled(podeAvancar);
+        btPrecoHoje.setEnabled(!periodoAtual);
+        graficoPrecos.definir(h.grafico());
+        listaMudancas.removeAll();
+        if (h.mudancas().isEmpty()) {
+            listaMudancas.add(Componentes.rotulo("Nenhuma mudança de preço neste período.", Font.PLAIN, 13, Tema.CINZA));
+        }
+        for (LojaModel.MudancaPreco m : h.mudancas()) {
+            listaMudancas.add(linhaMudanca(m));
+        }
+        listaMudancas.revalidate();
+        listaMudancas.repaint();
+    }
+
+    private JComponent linhaMudanca(LojaModel.MudancaPreco m) {
+        CartaoGeeks c = new CartaoGeeks();
+        c.setLayout(new BorderLayout(0, 2));
+        c.setBorder(new EmptyBorder(8, 12, 8, 12));
+        String valores = m.de() == null ? "começou em " + Formatador.moeda(m.para())
+                : Formatador.moeda(m.de()) + "  ->  " + Formatador.moeda(m.para());
+        Color corValor = m.de() == null ? Tema.BRANCO : m.para().compareTo(m.de()) > 0 ? new Color(0x3DDC84) : Tema.VERMELHO;
+        JPanel topo = Componentes.transparente(new BorderLayout(8, 0));
+        topo.add(Componentes.rotulo(m.item(), Font.BOLD, 14, Tema.BRANCO), BorderLayout.WEST);
+        topo.add(Componentes.rotulo(valores, Font.BOLD, 14, corValor), BorderLayout.EAST);
+        c.add(topo, BorderLayout.NORTH);
+        c.add(Componentes.rotulo(geeks.model.Textos.data(m.quando().toLocalDate()) + " às "
+                + String.format("%02d:%02d", m.quando().getHour(), m.quando().getMinute()) + "  ·  " + m.quem(),
+                Font.PLAIN, 12, Tema.CINZA), BorderLayout.SOUTH);
+        return c;
+    }
+
+    /** 0 = Mês, 1 = Ano. */
+    public geeks.model.PeriodoPreco getPeriodoPreco() {
+        return escolhaPeriodo.getIndice() == 1 ? geeks.model.PeriodoPreco.ANO : geeks.model.PeriodoPreco.MES;
+    }
+
+    /** true = mensalidade do Clube; false = preço por hora. */
+    public boolean isHistoricoMensalidade() {
+        return escolhaPreco.getIndice() == 1;
+    }
+
+    /** Trocar o tipo de preço ou o período (Mês/Ano). */
+    public void addListenerHistorico(Runnable r) {
+        escolhaPreco.addListenerSelecao(r);
+        escolhaPeriodo.addListenerSelecao(r);
+    }
+
+    public void addListenerPrecoAnterior(ActionListener l) {
+        btPrecoAnterior.addActionListener(l);
+    }
+
+    public void addListenerPrecoProximo(ActionListener l) {
+        btPrecoProximo.addActionListener(l);
+    }
+
+    public void addListenerPrecoHoje(ActionListener l) {
+        btPrecoHoje.addActionListener(l);
+    }
+
+    @Override
+    public void animarEntrada() {
+        super.animarEntrada();
+        graficoPrecos.reanimar();
+    }
+
+    /** Conteúdo da página que ocupa a altura toda quando cabe e rola quando a tela é baixa. */
+    private static final class Preenche extends JPanel implements javax.swing.Scrollable {
+        Preenche() {
+            setOpaque(false);
+        }
+
+        @Override
+        public java.awt.Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(java.awt.Rectangle r, int o, int d) {
+            return 18;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(java.awt.Rectangle r, int o, int d) {
+            return Math.max(18, r.height - 40);
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return getParent() instanceof javax.swing.JViewport v && v.getHeight() >= getPreferredSize().height;
+        }
     }
 
     public void atualizarPrecos(Map<String, BigDecimal> precos) {

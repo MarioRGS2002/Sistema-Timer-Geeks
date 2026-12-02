@@ -84,7 +84,7 @@ public class SeletorCliente extends JPanel {
         modelo.clear();
         for (Cliente c : todos) {
             boolean porNome = c.getNome().toLowerCase(Locale.ROOT).contains(t);
-            boolean porCpf = !numeros.isEmpty() && c.getCpf().contains(numeros);
+            boolean porCpf = !numeros.isEmpty() && c.getCpf() != null && c.getCpf().contains(numeros);
             if (t.isEmpty() || porNome || porCpf) {
                 modelo.addElement(c);
             }
@@ -151,7 +151,7 @@ public class SeletorCliente extends JPanel {
             g.drawString(cliente.getNome(), 60, h / 2 - 2);
             g.setColor(selecionada ? new Color(0x3A3A3A) : Tema.CINZA);
             g.setFont(Tema.fonte(Font.PLAIN, 13));
-            g.drawString("CPF " + Formatador.cpf(cliente.getCpf()), 60, h / 2 + 16);
+            g.drawString(Formatador.rotuloCpf(cliente.getCpf()), 60, h / 2 + 16);
             if (cliente.getPlano() != Plano.NENHUM) {
                 new Icone(Icone.Tipo.COROA, 20, selecionada ? Tema.FUNDO : Tema.AMARELO).paintIcon(this, g, w - 38, (h - 20) / 2);
             }

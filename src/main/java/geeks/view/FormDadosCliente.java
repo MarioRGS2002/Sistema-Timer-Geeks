@@ -67,7 +67,7 @@ public class FormDadosCliente extends FormularioGeeks {
         secoes.add(secao("Dados pessoais", Icone.Tipo.USUARIO_MAIS,
                 "Nascimento", c.getDataNascimento() == null ? "-" : c.getDataNascimento().format(DATA) + "  (" + c.getIdade() + " anos)",
                 "Telefone", vazio(c.getTelefone()),
-                "CPF", vazio(Formatador.cpf(c.getCpf())),
+                "CPF", c.getCpf() == null || c.getCpf().isBlank() ? "Não informado" : Formatador.cpf(c.getCpf()),
                 "Cliente desde", f.getCadastro() == null ? "-" : f.getCadastro().format(DATA)));
         if (f.temResponsavel()) {
             secoes.add(secao("Responsável", Icone.Tipo.USUARIO_MAIS,

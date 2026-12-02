@@ -21,6 +21,7 @@ public class FormEditarCliente extends FormularioGeeks {
     private final CampoGeeks parentesco = new CampoGeeks("Mãe, pai, tio...");
     private final CampoGeeks respCpf = new CampoGeeks("000.000.000-00");
     private final CampoGeeks respTelefone = new CampoGeeks("(00) 00000-0000");
+    private final CaixaMarcacao respSemCpf = CampoSemCpf.caixa();
 
     /** @param valores o que foi digitado na tentativa anterior (null = dados atuais do cliente) */
     public FormEditarCliente(FichaCliente f, String[] valores) {
@@ -38,19 +39,24 @@ public class FormEditarCliente extends FormularioGeeks {
             parentesco.setText(f.getRespParentesco() == null ? "" : f.getRespParentesco());
             respCpf.setText(f.getRespCpf() == null ? "" : f.getRespCpf());
             respTelefone.setText(f.getRespTelefone() == null ? "" : f.getRespTelefone());
+            // responsável já cadastrado sem CPF: a opção vem marcada
+            respSemCpf.setSelected(f.temResponsavel() && (f.getRespCpf() == null || f.getRespCpf().isBlank()));
         } else {
             CampoGeeks[] campos = {nome, nascimento, telefone, respNome, parentesco, respCpf, respTelefone};
             for (int i = 0; i < campos.length && i < valores.length; i++) {
                 campos[i].setText(valores[i]);
             }
+            respSemCpf.setSelected(valores.length > 7 && "sim".equals(valores[7]));
         }
 
         JPanel campos = Componentes.transparente(new GridLayout(0, 1, 0, 12));
-        campos.add(Componentes.rotulo("CPF " + Formatador.cpf(c.getCpf()) + " (não muda)", Font.BOLD, 15, Tema.CINZA));
+        String cpfCliente = c.getCpf() == null || c.getCpf().isBlank() ? "Cliente sem CPF" : "CPF " + Formatador.cpf(c.getCpf());
+        campos.add(Componentes.rotulo(cpfCliente + " (não muda)", Font.BOLD, 15, Tema.CINZA));
         campos.add(comRotulo("Nome", nome));
         campos.add(dupla(comRotulo("Data de nascimento", nascimento), comRotulo("Telefone", telefone)));
         campos.add(dupla(comRotulo("Responsável (se menor de 18)", respNome), comRotulo("Parentesco", parentesco)));
-        campos.add(dupla(comRotulo("CPF do responsável", respCpf), comRotulo("Telefone do responsável", respTelefone)));
+        campos.add(dupla(CampoSemCpf.montar("CPF do responsável", respCpf, respSemCpf),
+                comRotulo("Telefone do responsável", respTelefone)));
         JPanel envolve = Componentes.transparente(new BorderLayout());
         envolve.add(campos, BorderLayout.NORTH);
         envolve.setPreferredSize(new java.awt.Dimension(600, envolve.getPreferredSize().height));
@@ -72,9 +78,17 @@ public class FormEditarCliente extends FormularioGeeks {
         return p;
     }
 
-    /** {nome, nascimento, telefone, responsável, parentesco, CPF do responsável, telefone do responsável} */
+    /**
+     * {nome, nascimento, telefone, responsável, parentesco, CPF do responsável, telefone do responsável,
+     * "sim" se o responsável está sem CPF}
+     */
     public String[] getValores() {
         return new String[]{nome.getText(), nascimento.getText(), telefone.getText(), respNome.getText(),
-                parentesco.getText(), respCpf.getText(), respTelefone.getText()};
+                parentesco.getText(), respCpf.getText(), respTelefone.getText(), respSemCpf.isSelected() ? "sim" : ""};
+    }
+
+    /** "Sem CPF" marcado para o responsável. */
+    public boolean isResponsavelSemCpf() {
+        return respSemCpf.isSelected();
     }
 }

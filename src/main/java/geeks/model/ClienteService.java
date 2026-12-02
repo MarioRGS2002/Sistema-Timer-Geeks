@@ -21,10 +21,20 @@ public class ClienteService {
      */
     public Cliente cadastrar(String nome, String nascimentoTxt, String telefone, String cpf,
                              String respNome, String respCpf, String respTelefone, String respParentesco) {
-        DadosCliente d = validar(nome, nascimentoTxt, telefone, cpf, respNome, respCpf, respTelefone, respParentesco);
+        return cadastrar(nome, nascimentoTxt, telefone, cpf, false, respNome, respCpf, false, respTelefone, respParentesco);
+    }
+
+    /**
+     * @param semCpf     o cliente não informou CPF (marcado na tela): fica sem CPF no cadastro
+     * @param respSemCpf o responsável não informou CPF (marcado na tela): só o nome é obrigatório
+     */
+    public Cliente cadastrar(String nome, String nascimentoTxt, String telefone, String cpf, boolean semCpf,
+                             String respNome, String respCpf, boolean respSemCpf, String respTelefone, String respParentesco) {
+        DadosCliente d = validar(nome, nascimentoTxt, telefone, cpf, semCpf, respNome, respCpf, respSemCpf,
+                respTelefone, respParentesco);
         LocalDate hoje = Relogio.hoje();
         return Transacao.executar(c -> {
-            if (clienteDAO.existeCpf(c, d.cpf())) {
+            if (d.cpf() != null && clienteDAO.existeCpf(c, d.cpf())) {
                 throw new IllegalArgumentException("Já existe um cliente cadastrado com esse CPF.");
             }
             int id = clienteDAO.inserir(c, d.nome(), d.nascimento(), d.tel(), d.cpf());
@@ -41,12 +51,23 @@ public class ClienteService {
      */
     public Cliente atualizar(int idCliente, String nome, String nascimentoTxt, String telefone,
                              String respNome, String respCpf, String respTelefone, String respParentesco) {
+        return atualizar(idCliente, nome, nascimentoTxt, telefone, respNome, respCpf, false, respTelefone, respParentesco);
+    }
+
+    /**
+     * @param respSemCpf o responsável não tem CPF informado (marcado na tela). Quem foi cadastrado
+     *                   sem CPF continua sem (o CPF do cliente não muda na edição).
+     */
+    public Cliente atualizar(int idCliente, String nome, String nascimentoTxt, String telefone,
+                             String respNome, String respCpf, boolean respSemCpf, String respTelefone, String respParentesco) {
         LocalDate hoje = Relogio.hoje();
         Cliente atual = Transacao.consultar(c -> clienteDAO.porId(c, idCliente, hoje).orElse(null));
         if (atual == null) {
             throw new IllegalArgumentException("Cliente não encontrado.");
         }
-        DadosCliente d = validar(nome, nascimentoTxt, telefone, atual.getCpf(), respNome, respCpf, respTelefone, respParentesco);
+        boolean semCpf = atual.getCpf() == null || atual.getCpf().isBlank();
+        DadosCliente d = validar(nome, nascimentoTxt, telefone, atual.getCpf(), semCpf, respNome, respCpf, respSemCpf,
+                respTelefone, respParentesco);
         return Transacao.executar(c -> {
             clienteDAO.atualizar(c, idCliente, d.nome(), d.nascimento(), d.tel());
             if (d.temResponsavel()) {
@@ -61,9 +82,21 @@ public class ClienteService {
                         String rNome, String rCpf, String rTel, String rPar) {
     }
 
-    /** Confere os campos digitados (sem banco). @throws IllegalArgumentException com a mensagem para a tela */
+    /** Versão com CPF obrigatório (cliente e responsável). */
     static DadosCliente validar(String nome, String nascimentoTxt, String telefone, String cpf,
                                 String respNome, String respCpf, String respTelefone, String respParentesco) {
+        return validar(nome, nascimentoTxt, telefone, cpf, false, respNome, respCpf, false, respTelefone, respParentesco);
+    }
+
+    /**
+     * Confere os campos digitados (sem banco). cpf e rCpf do resultado ficam null quando não informados.
+     * @param semCpf     cliente sem CPF ("Sem CPF" marcado): o que estiver no campo é ignorado
+     * @param respSemCpf responsável sem CPF: basta o nome
+     * @throws IllegalArgumentException com a mensagem para a tela
+     */
+    static DadosCliente validar(String nome, String nascimentoTxt, String telefone, String cpf, boolean semCpf,
+                                String respNome, String respCpf, boolean respSemCpf, String respTelefone,
+                                String respParentesco) {
         if (nome == null || nome.isBlank()) {
             throw new IllegalArgumentException("Informe o nome do cliente.");
         }
@@ -76,8 +109,10 @@ public class ClienteService {
             throw new IllegalArgumentException("Informe a data de nascimento no formato dd/mm/aaaa (ex.: 15/03/2010).");
         }
         String cpfNumeros = Cpf.numeros(cpf);
-        if (!Cpf.valido(cpfNumeros)) {
-            throw new IllegalArgumentException("CPF inválido.");
+        if (semCpf) {
+            cpfNumeros = null;
+        } else if (!Cpf.valido(cpfNumeros)) {
+            throw new IllegalArgumentException("CPF inválido. Se o cliente não quiser informar, marque \"Sem CPF\".");
         }
         String tel = telefone == null ? "" : telefone.trim();
         int digitosTel = tel.replaceAll("\\D", "").length();
@@ -86,21 +121,22 @@ public class ClienteService {
         }
         boolean menor = nascimento.plusYears(18).isAfter(hoje);
         String rNome = respNome == null ? "" : respNome.trim();
-        String rCpf = Cpf.numeros(respCpf);
+        String rCpf = respSemCpf ? "" : Cpf.numeros(respCpf);
         String rTel = respTelefone == null ? "" : respTelefone.trim();
         String rPar = respParentesco == null ? "" : respParentesco.trim();
         boolean temResponsavel = !rNome.isEmpty() || !rCpf.isEmpty();
         if (menor && !temResponsavel) {
-            throw new IllegalArgumentException("Clientes menores de 18 anos precisam de um responsável (nome e CPF).");
+            throw new IllegalArgumentException("Clientes menores de 18 anos precisam de um responsável (nome"
+                    + (respSemCpf ? "" : " e CPF") + ").");
         }
         if (temResponsavel) {
             if (rNome.isEmpty() || rNome.length() > 100) {
                 throw new IllegalArgumentException("Informe o nome do responsável (até 100 caracteres).");
             }
-            if (!Cpf.valido(rCpf)) {
-                throw new IllegalArgumentException("CPF do responsável inválido.");
+            if (!respSemCpf && !Cpf.valido(rCpf)) {
+                throw new IllegalArgumentException("CPF do responsável inválido. Se ele não quiser informar, marque \"Sem CPF\".");
             }
-            if (rCpf.equals(cpfNumeros)) {
+            if (!rCpf.isEmpty() && rCpf.equals(cpfNumeros)) {
                 throw new IllegalArgumentException("O CPF do responsável não pode ser o mesmo do cliente.");
             }
             String telDig = tel.replaceAll("\\D", "");
@@ -115,7 +151,8 @@ public class ClienteService {
                 throw new IllegalArgumentException("Parentesco grande demais (até 50 caracteres).");
             }
         }
-        return new DadosCliente(nome.trim(), nascimento, tel, cpfNumeros, temResponsavel, rNome, rCpf, rTel, rPar);
+        return new DadosCliente(nome.trim(), nascimento, tel, cpfNumeros, temResponsavel, rNome,
+                rCpf.isEmpty() ? null : rCpf, rTel, rPar);
     }
 
     /** dd/mm/aaaa, d/m/aaaa ou só os 8 números (ddmmaaaa). null se inválida. */

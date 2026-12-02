@@ -122,6 +122,8 @@ public class GraficoBarras extends JComponent {
             return;
         }
 
+        // período sem faturamento (tudo zero) ou valores pequenos: escala mínima de R$ 0 a R$ 4 (não repete "R$ 0")
+        max = Math.max(max, 4);
         double passo = passoBonito(max / 4.0);
         int marcas = Math.max(2, (int) Math.ceil(max / passo));
         double topoValor = passo * marcas;
@@ -133,7 +135,7 @@ public class GraficoBarras extends JComponent {
             int y = (int) Math.round(plotY + plotH - plotH * (double) i / marcas);
             g.setColor(i == 0 ? new Color(0x4A4A4A) : new Color(0x262626));
             g.drawLine(plotX, y, plotX + plotW, y);
-            String t = "R$ " + Math.round(i * passo);
+            String t = "R$ " + geeks.model.Textos.inteiro(Math.round(i * passo));
             g.setColor(Tema.CINZA);
             g.drawString(t, plotX - 12 - fmY.stringWidth(t), y + 4);
         }

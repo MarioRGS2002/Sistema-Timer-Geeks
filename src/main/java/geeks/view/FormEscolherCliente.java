@@ -28,7 +28,7 @@ public class FormEscolherCliente extends FormularioGeeks {
     private void atualizar() {
         Cliente c = seletor.getSelecionado();
         setConfirmarHabilitado(c != null);
-        setResumo(c == null ? "Confira pelo CPF e escolha o cliente." : c.getNome() + " - CPF " + Formatador.cpf(c.getCpf()));
+        setResumo(c == null ? "Confira pelo CPF e escolha o cliente." : c.getNome() + " - " + Formatador.rotuloCpf(c.getCpf()));
     }
 
     public Cliente getSelecionado() {
