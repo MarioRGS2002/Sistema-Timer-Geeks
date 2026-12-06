@@ -30,7 +30,7 @@ import java.util.List;
  */
 public class GraficoLinhas extends JComponent {
     /** Cores das séries, na ordem (a primeira é o amarelo da marca). */
-    public static final Color[] CORES = {Tema.AMARELO, new Color(0x5B9BFF), new Color(0x3DDC84), new Color(0xFF6B8B),
+    public static final Color[] CORES = {Tema.AZUL, new Color(0x3DDC84), new Color(0xFF6B8B),
             new Color(0xB07CFF), new Color(0xFF9F43), new Color(0x2ED3D3)};
 
     private static final int ESQ = 74;
@@ -350,7 +350,7 @@ public class GraficoLinhas extends JComponent {
         g.setStroke(new BasicStroke(1.5f));
         g.setColor(new Color(0x242424));
         g.fillRoundRect(bx, by, bw, bh, 16, 16);
-        g.setColor(new Color(255, 214, 10, 150));
+        g.setColor(new Color(91, 155, 255, 150));
         g.drawRoundRect(bx, by, bw, bh, 16, 16);
         g.setFont(Tema.fonte(Font.BOLD, 13));
         g.setColor(Tema.BRANCO);

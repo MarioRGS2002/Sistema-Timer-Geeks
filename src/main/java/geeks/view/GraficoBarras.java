@@ -164,8 +164,8 @@ public class GraficoBarras extends JComponent {
             double x = plotX + slot * i + (slot - larg) / 2;
             double y = plotY + plotH - alt;
             double raio = Math.min(larg / 2, 9);
-            Color cima = i == hover ? Tema.misturar(Tema.AMARELO, Tema.BRANCO, 0.35) : Tema.AMARELO;
-            Color baixo = Tema.misturar(cima, new Color(0xB88A00), 0.35);
+            Color cima = i == hover ? Tema.misturar(Tema.AZUL, Tema.BRANCO, 0.35) : Tema.AZUL;
+            Color baixo = Tema.misturar(cima, new Color(0x2B5FB8), 0.35);
             g.setPaint(new GradientPaint(0, (float) y, cima, 0, (float) (plotY + plotH), baixo));
             g.fill(new RoundRectangle2D.Double(x, y, larg, alt + raio + 2, raio * 2, raio * 2));
         }
@@ -215,14 +215,14 @@ public class GraficoBarras extends JComponent {
         }
         g.setColor(new Color(0x242424));
         g.fillRoundRect(bx, by, bw, bh, 16, 16);
-        g.setColor(new Color(255, 214, 10, 170));
+        g.setColor(new Color(91, 155, 255, 170));
         g.setStroke(new java.awt.BasicStroke(1.5f));
         g.drawRoundRect(bx, by, bw, bh, 16, 16);
         g.setFont(Tema.fonte(Font.PLAIN, 13));
         g.setColor(Tema.CINZA);
         g.drawString(linha1, bx + (bw - w1) / 2, by + 22);
         g.setFont(Tema.fonte(Font.BOLD | Font.ITALIC, 20));
-        g.setColor(Tema.AMARELO);
+        g.setColor(Tema.AZUL);
         g.drawString(linha2, bx + (bw - w2) / 2, by + 46);
     }
 }
